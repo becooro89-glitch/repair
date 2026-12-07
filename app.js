@@ -18,7 +18,7 @@
 
     /* the shop's calibrated print values - used on any new device and by the reset button */
     var OFF_X_DEF = 0, OFF_Y_DEF = 10, FONT_DEF = 80;
-    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: OFF_X_DEF, offY: OFF_Y_DEF, fontScale: FONT_DEF };
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '40x20', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: OFF_X_DEF, offY: OFF_Y_DEF, fontScale: FONT_DEF };
 
     var state = {
         tickets: [],
