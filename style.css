@@ -412,6 +412,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
 
 /* preview wrapper: one fixed box, image scales inside it, nothing can overhang the card */
 .pv-wrap { width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; margin: 10px auto 4px;
-  border: 1px solid var(--hair); border-radius: 12px; background: #fff; }
+  border: 2px solid #b3c0c7; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(20,30,34,.10); }
 .pv-wrap img { display: block; width: 100%; max-width: 100%; height: auto; margin: 0; border: 0; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
