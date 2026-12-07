@@ -370,3 +370,22 @@ details.more summary { font-size: 13.5px; color: var(--ink-2); font-weight: 600;
     .sheet { align-items: center; padding: 24px; }
     .sheet-card { border-radius: 20px; }
 }
+
+/* diagnostics log on the label sheet */
+.plog {
+    margin: 10px 0 4px;
+    padding: 10px 12px;
+    max-height: 150px;
+    overflow: auto;
+    background: #f4f6f5;
+    border: 1px solid #e3e8e6;
+    border-radius: 10px;
+    font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #22302c;
+    white-space: pre-wrap;
+    word-break: break-word;
+    text-align: left;
+    direction: ltr;
+    -webkit-user-select: text;
+    user-select: text;
+}
