@@ -293,13 +293,13 @@
         var box = $('#off-prev');
         if (!box) return;
         var demo = { no: Number(state.settings.next) || 1, name: 'عميل تجربة', phone: '01000000000', fault: 'تجربة', cost: '0', ts: Date.now() };
-        var src = labelForPrint(demo, state.settings);
+        var src = labelCanvas(demo, state.settings);
         box.width = src.width;
         box.height = src.height;
         var ctx = box.getContext('2d');
-        ctx.fillStyle = '#dfe6ea';        /* grey = paper that the label no longer covers */
+        ctx.fillStyle = '#c9d3da';        /* grey = paper the label no longer covers */
         ctx.fillRect(0, 0, box.width, box.height);
-        ctx.drawImage(src, 0, 0);
+        ctx.drawImage(src, clampOff(state.settings.offX), clampOff(state.settings.offY));
     }
 
     function syncNudge() {
