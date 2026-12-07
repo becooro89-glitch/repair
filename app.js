@@ -228,19 +228,26 @@
 
     /* ---------- views ---------- */
 
+    var ICONS = {
+        plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8.5v7M8.5 12h7"/></svg>',
+        list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 7h11M8 12h11M8 17h11"/><circle cx="4.5" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="17" r="1.2" fill="currentColor" stroke="none"/></svg>',
+        gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.6v2.2M12 18.2v2.2M4.6 12H6.8M17.2 12h2.2M6.8 6.8l1.6 1.6M15.6 15.6l1.6 1.6M17.2 6.8l-1.6 1.6M8.4 15.6l-1.6 1.6"/></svg>'
+    };
+
     function shell() {
-        var tabs = [['new', 'عميل جديد'], ['list', 'العملاء'], ['settings', 'الإعدادات']];
+        var tabs = [['new', 'عميل جديد', ICONS.plus], ['list', 'العملاء', ICONS.list], ['settings', 'الإعدادات', ICONS.gear]];
         var tabHtml = tabs.map(function (t) {
-            return '<button role="tab" data-act="tab" data-tab="' + t[0] + '" aria-selected="' + (state.tab === t[0]) + '">' + t[1] + '</button>';
+            return '<button role="tab" class="tab' + (state.tab === t[0] ? ' on' : '') + '" data-act="tab" data-tab="' + t[0] + '" aria-selected="' + (state.tab === t[0]) + '">' +
+                '<span class="tab-ico">' + t[2] + '</span><span class="tab-lbl">' + t[1] + '</span></button>';
         }).join('');
 
         return '' +
-            '<header class="top"><div class="wrap">' +
-            '<div class="top-row"><h1 class="shop-name">' + esc(state.settings.shop || 'صيانة المحمول') + '</h1>' +
-            '<span class="today">' + esc(todayLine()) + '</span></div>' +
-            '<div class="tabs" role="tablist">' + tabHtml + '</div>' +
+            '<header class="topbar"><div class="wrap topbar-in">' +
+            '<div class="brand"><span class="brand-mark"></span><h1 class="shop-name">' + esc(state.settings.shop || 'صيانة المحمول') + '</h1></div>' +
+            '<span class="today">' + esc(todayLine()) + '</span>' +
             '</div></header>' +
-            '<main class="wrap" id="view">' + view() + '</main>';
+            '<main class="wrap view" id="view">' + view() + '</main>' +
+            '<nav class="tabbar" role="tablist">' + tabHtml + '</nav>';
     }
 
     function view() {
@@ -259,7 +266,7 @@
             '<span class="chip">رقم التذكرة <b><bdi dir="ltr">' + tno(no) + '</bdi></b></span>' +
             '<span class="chip">هيتسجل <b><bdi dir="ltr">' + dp.short + '</bdi> — ' + dp.time + '</b></span>' +
             '</div>' +
-            '<form id="form" autocomplete="off" novalidate>' +
+            '<form id="form" class="card form-card" autocomplete="off" novalidate>' +
             '<div class="field"><label for="f-name">اسم العميل</label>' +
             '<input id="f-name" name="name" type="text" enterkeyhint="next" value="' + esc(editing ? editing.name : '') + '" placeholder="مثال: أحمد محمود"></div>' +
 
