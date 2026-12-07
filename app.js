@@ -16,9 +16,10 @@
         '50x70': { w: 50, h: 70, label: '50 × 70 مم' }
     };
 
-    /* the shop's calibrated print values - used on any new device and by the reset button */
-    var OFF_X_DEF = 0, OFF_Y_DEF = 10, FONT_DEF = 80;
-    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '40x20', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: OFF_X_DEF, offY: OFF_Y_DEF, fontScale: FONT_DEF };
+    /* the shop's calibrated print point: the numbers on screen are read from here.
+       displayed 0 / 0 / 100 means "print exactly like the calibrated sticker" */
+    var CAL_X = 0, CAL_Y = 10, CAL_FONT = 80;
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '40x20', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: 0, offY: 0, fontScale: 100, cal: 2 };
 
     var state = {
         tickets: [],
@@ -85,7 +86,18 @@
             var t = localStorage.getItem(LS_T);
             if (t) state.tickets = JSON.parse(t) || [];
             var s = localStorage.getItem(LS_S);
-            if (s) assign(state.settings, JSON.parse(s) || {});
+            if (s) {
+                var saved = JSON.parse(s) || {};
+                assign(state.settings, saved);
+                if (saved.cal !== 2) {
+                    /* older saves stored the absolute values: rebase them on the calibrated point */
+                    state.settings.offX = clampOff((Number(saved.offX) || 0) - CAL_X);
+                    state.settings.offY = clampOff((Number(saved.offY) || 0) - CAL_Y);
+                    state.settings.fontScale = clampFont(Math.round((Number(saved.fontScale) || CAL_FONT) / CAL_FONT * 100));
+                    state.settings.cal = 2;
+                    persistSettings();
+                }
+            }
         } catch (e) {
             state.storage = false;
         }
@@ -163,7 +175,7 @@
 
         /* sizes follow the label height, so a 40x20 label uses its space instead of shrinking everything */
         /* font scale from the settings card: 100% draws exactly the sizes below */
-        var kf = clampFont(settings.fontScale) / 100;
+        var kf = effFont(settings) / 100;
         var sz = function (base) { return kf === 1 ? base : Math.max(6, Math.round(base * kf)); };
         var fTop = sz(Math.max(9, Math.round(H * 0.095)));
 
@@ -244,7 +256,7 @@
     var FONT_MIN = 70, FONT_MAX = 130;
 
     function clampFont(v) {
-        v = Math.round(Number(v) || FONT_DEF);
+        v = Math.round(Number(v) || 100);
         if (v < FONT_MIN) v = FONT_MIN;
         if (v > FONT_MAX) v = FONT_MAX;
         return v;
@@ -252,7 +264,7 @@
 
     /* the label is drawn exactly as before; the offset only moves the whole drawing on the paper */
     function shifted(canvas, settings) {
-        var ox = clampOff(settings.offX), oy = clampOff(settings.offY);
+        var ox = effX(settings), oy = effY(settings);
         if (!ox && !oy) return canvas;
         var c = document.createElement('canvas');
         c.width = canvas.width; c.height = canvas.height;
@@ -263,8 +275,17 @@
         return c;
     }
 
+    /* the drawing uses the calibrated point plus whatever the shop dialled in */
+    function effX(settings) { return clampOff(CAL_X + (Number(settings.offX) || 0)); }
+    function effY(settings) { return clampOff(CAL_Y + (Number(settings.offY) || 0)); }
+    function effFont(settings) { return Math.round(CAL_FONT * clampFont(settings.fontScale) / 100); }
+
     function labelForPrint(t, settings) {
         return shifted(labelCanvas(t, settings), settings);
+    }
+
+    function frameForPrint() {
+        return shifted(frameCanvas(state.settings), state.settings);
     }
 
     /* calibration frame: a 1 mm border inside the paper edge, a centre cross, and the numbers in use */
@@ -312,7 +333,7 @@
         var ctx = box.getContext('2d');
         ctx.fillStyle = '#c9d3da';        /* grey = paper the label no longer covers */
         ctx.fillRect(0, 0, box.width, box.height);
-        ctx.drawImage(src, clampOff(state.settings.offX), clampOff(state.settings.offY));
+        ctx.drawImage(src, effX(state.settings), effY(state.settings));
     }
 
     function syncNudge() {
@@ -489,7 +510,7 @@
             '<p>لو الليبل طلع مقلوب أو مقصوص، غيّر الاتجاه وجرّب تاني.</p></div>' +
 
             '<div class="sect"><h3>ضبط موضع الطباعة</h3>' +
-            '<p>لو الليبل بيطلع مزحلق على جنب أو طالع فوق/تحت عن مكانه، حرّك المحتوى من هنا. ٨ نقط = ١ مم. الرمادي = ورق فاضي بعد ما المحتوى اتحرك. «حجم الخط» بيكبّر أو يصغّر كل نصوص الليبل (١٠٠٪ = المقاس الأصلي).</p>' +
+            '<p>الأرقام دي بتتحسب من نقطة الصفر المضبوطة للمحل — ٠ / ٠ / ١٠٠ معناها إن الطباعة زي ما هي مظبوطة دلوقتي. ٨ نقط = ١ مم. الرمادي = ورق فاضي بعد ما المحتوى اتحرك. «حجم الخط» ١٠٠٪ = مقاس الخط المضبوط.</p>' +
             '<canvas id="off-prev" aria-label="معاينة الليبل"></canvas>' +
             '<div class="field"><label for="off-x">أفقي <span class="opt">(سالب = لليسار)</span> <b class="nval" id="off-x-v"><bdi dir="ltr">' + ox + '</bdi></b></label>' +
             '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offX" data-d="-1" aria-label="نقطة لليسار">\u2212</button>' +
@@ -729,7 +750,7 @@
         var fl = $('#fplog');
         if (fl) { fl.hidden = true; fl.textContent = ''; }
         say = frameSay;
-        sendToPrinter(function () { return shifted(frameCanvas(state.settings), state.settings); },
+        sendToPrinter(frameForPrint,
             document.querySelector('[data-act="test-frame"]'), 'إطار اختبار');
     }
 
@@ -1005,8 +1026,8 @@
 
         if (act === 'nudge') {
             var ax = el.getAttribute('data-ax');
-            if (ax === 'reset') { state.settings.offX = OFF_X_DEF; state.settings.offY = OFF_Y_DEF; state.settings.fontScale = FONT_DEF; }
-            else if (ax === 'fontScale') { state.settings.fontScale = clampFont((Number(state.settings.fontScale) || FONT_DEF) + Number(el.getAttribute('data-d') || 0)); }
+            if (ax === 'reset') { state.settings.offX = 0; state.settings.offY = 0; state.settings.fontScale = 100; }
+            else if (ax === 'fontScale') { state.settings.fontScale = clampFont((Number(state.settings.fontScale) || 100) + Number(el.getAttribute('data-d') || 0)); }
             else { state.settings[ax] = clampOff((Number(state.settings[ax]) || 0) + Number(el.getAttribute('data-d') || 0)); }
             persistSettings();
             syncNudge();
