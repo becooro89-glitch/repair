@@ -1,0 +1,742 @@
+/* تسجيل عملاء صيانة المحمول — صفحة واحدة، بيانات محفوظة على الجهاز */
+(function () {
+    'use strict';
+
+    var LS_T = 'repair.tickets.v1';
+    var LS_S = 'repair.settings.v1';
+    var FONT = '"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
+
+    var SIZES = {
+        '50x30': { w: 50, h: 30, label: '50 × 30 مم' },
+        '40x30': { w: 40, h: 30, label: '40 × 30 مم' },
+        '40x20': { w: 40, h: 20, label: '40 × 20 مم' },
+        '50x70': { w: 50, h: 70, label: '50 × 70 مم' }
+    };
+
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'B1', next: 1 };
+
+    var state = {
+        tickets: [],
+        settings: assign({}, DEFAULTS),
+        tab: 'new',
+        editing: null,
+        query: '',
+        storage: true
+    };
+
+    var ble = { client: null, connected: false, name: '', progress: null };
+
+    /* ---------- helpers ---------- */
+
+    function assign(t, s) { for (var k in s) { if (Object.prototype.hasOwnProperty.call(s, k)) t[k] = s[k]; } return t; }
+    function $(sel) { return document.querySelector(sel); }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function pad3(n) { return String(n).padStart(3, '0'); }
+    function tno(n) { return '#' + pad3(n); }
+
+    function money(cost) {
+        var n = Number(String(cost || '').replace(/[^\d.]/g, ''));
+        if (!String(cost || '').trim() || !isFinite(n) || n <= 0) return '—';
+        return n.toLocaleString('en-US') + ' ج.م';
+    }
+
+    function dparts(ts) {
+        var d = new Date(ts);
+        var h = d.getHours();
+        var ap = h < 12 ? 'ص' : 'م';
+        var h12 = h % 12; if (h12 === 0) h12 = 12;
+        return {
+            date: d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(),
+            short: d.getDate() + '/' + (d.getMonth() + 1),
+            time: h12 + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap
+        };
+    }
+
+    function todayLine() {
+        var d = new Date();
+        var days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        var months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+        return days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()];
+    }
+
+    /* ---------- storage ---------- */
+
+    function load() {
+        try {
+            var t = localStorage.getItem(LS_T);
+            if (t) state.tickets = JSON.parse(t) || [];
+            var s = localStorage.getItem(LS_S);
+            if (s) assign(state.settings, JSON.parse(s) || {});
+        } catch (e) {
+            state.storage = false;
+        }
+        if (!Array.isArray(state.tickets)) state.tickets = [];
+    }
+
+    function persistTickets() {
+        try { localStorage.setItem(LS_T, JSON.stringify(state.tickets)); } catch (e) { state.storage = false; }
+    }
+
+    function persistSettings() {
+        try { localStorage.setItem(LS_S, JSON.stringify(state.settings)); } catch (e) { state.storage = false; }
+    }
+
+    function nextNumber() {
+        var max = 0;
+        for (var i = 0; i < state.tickets.length; i++) if (state.tickets[i].no > max) max = state.tickets[i].no;
+        var n = Math.max(Number(state.settings.next) || 1, max + 1);
+        state.settings.next = n + 1;
+        persistSettings();
+        return n;
+    }
+
+    /* ---------- label rendering ---------- */
+
+    function fitFont(ctx, text, maxW, px, weight) {
+        var size = px;
+        while (size > 6) {
+            ctx.font = weight + ' ' + size + 'px ' + FONT;
+            if (ctx.measureText(text).width <= maxW) break;
+            size -= 1;
+        }
+        return size;
+    }
+
+    function wrapTwo(ctx, text, maxW, px, weight) {
+        var words = String(text || '').trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return [];
+        var lines = [''];
+        for (var i = 0; i < words.length; i++) {
+            var probe = (lines[lines.length - 1] ? lines[lines.length - 1] + ' ' : '') + words[i];
+            ctx.font = weight + ' ' + px + 'px ' + FONT;
+            if (ctx.measureText(probe).width <= maxW || lines[lines.length - 1] === '') {
+                lines[lines.length - 1] = probe;
+            } else if (lines.length < 2) {
+                lines.push(words[i]);
+            } else {
+                var last = lines[1];
+                while (last.length > 2 && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+                lines[1] = last + '…';
+                break;
+            }
+        }
+        return lines;
+    }
+
+    function labelCanvas(t, settings) {
+        var size = SIZES[settings.size] || SIZES['50x30'];
+        var W = Math.round(size.w * 8);   /* 203 dpi = 8 dots per mm */
+        var H = Math.round(size.h * 8);
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#000';
+        ctx.textBaseline = 'alphabetic';
+        ctx.direction = 'rtl';
+
+        var fs = Math.min(W, H * 1.5) / 400;      /* scale from the 400px-wide design */
+        var pad = Math.max(6, Math.round(W * 0.035));
+        var inner = W - pad * 2;
+
+        var fShop = Math.max(9, 24 * fs);
+        var fName = Math.max(12, 38 * fs);
+        var fPhone = Math.max(10, 29 * fs);
+        var fFault = Math.max(8, 21 * fs);
+        var fCost = Math.max(10, 29 * fs);
+        var fDate = Math.max(7, 17 * fs);
+
+        var yShop = Math.round(H * 0.16);
+        var yRule = Math.round(H * 0.195);
+        var yName = Math.round(H * 0.35);
+        var yPhone = Math.round(H * 0.50);
+        var yFault = Math.round(H * 0.64);
+        var yFault2 = Math.round(H * 0.75);
+        var yBottom = Math.round(H * 0.93);
+
+        /* shop name, right */
+        var shop = String(settings.shop || '').trim() || 'صيانة المحمول';
+        ctx.textAlign = 'right';
+        fitFont(ctx, shop, inner * 0.62, fShop, '700');
+        ctx.fillText(shop, W - pad, yShop);
+
+        /* ticket number, left */
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'left';
+        ctx.font = '700 ' + Math.round(fShop * 1.05) + 'px ' + FONT;
+        ctx.fillText(tno(t.no), pad, yShop);
+
+        /* rule */
+        ctx.fillRect(pad, yRule, inner, Math.max(1, Math.round(H * 0.008)));
+
+        /* customer name */
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        fitFont(ctx, t.name || '—', inner, fName, '700');
+        ctx.fillText(t.name || '—', W - pad, yName);
+
+        /* phone */
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        fitFont(ctx, t.phone || '', inner * 0.72, fPhone, '400');
+        ctx.fillText(t.phone || '', W - pad, yPhone);
+
+        /* fault, up to two lines */
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        var lines = wrapTwo(ctx, t.fault || '', inner, fFault, '400');
+        ctx.font = '400 ' + fFault + 'px ' + FONT;
+        if (lines[0]) ctx.fillText(lines[0], W - pad, yFault);
+        if (lines[1]) ctx.fillText(lines[1], W - pad, yFault2);
+
+        /* cost, right of the bottom row */
+        ctx.textAlign = 'right';
+        fitFont(ctx, money(t.cost), inner * 0.45, fCost, '700');
+        ctx.fillText(money(t.cost), W - pad, yBottom);
+
+        /* date + time, left of the bottom row */
+        var dp = dparts(t.ts || Date.now());
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'left';
+        ctx.font = '400 ' + fDate + 'px ' + FONT;
+        ctx.fillText(dp.short + ' · ' + dp.time, pad, yBottom);
+
+        return c;
+    }
+
+    /* ---------- views ---------- */
+
+    function shell() {
+        var tabs = [['new', 'عميل جديد'], ['list', 'العملاء'], ['settings', 'الإعدادات']];
+        var tabHtml = tabs.map(function (t) {
+            return '<button role="tab" data-act="tab" data-tab="' + t[0] + '" aria-selected="' + (state.tab === t[0]) + '">' + t[1] + '</button>';
+        }).join('');
+
+        return '' +
+            '<header class="top"><div class="wrap">' +
+            '<div class="top-row"><h1 class="shop-name">' + esc(state.settings.shop || 'صيانة المحمول') + '</h1>' +
+            '<span class="today">' + esc(todayLine()) + '</span></div>' +
+            '<div class="tabs" role="tablist">' + tabHtml + '</div>' +
+            '</div></header>' +
+            '<main class="wrap" id="view">' + view() + '</main>';
+    }
+
+    function view() {
+        if (state.tab === 'list') return viewList();
+        if (state.tab === 'settings') return viewSettings();
+        return viewNew();
+    }
+
+    function viewNew() {
+        var editing = state.editing ? findTicket(state.editing) : null;
+        var no = editing ? editing.no : (Number(state.settings.next) || 1);
+        var dp = dparts(Date.now());
+
+        return '' +
+            '<div class="stamp">' +
+            '<span class="chip">رقم التذكرة <b><bdi dir="ltr">' + tno(no) + '</bdi></b></span>' +
+            '<span class="chip">هيتسجل <b><bdi dir="ltr">' + dp.short + '</bdi> — ' + dp.time + '</b></span>' +
+            '</div>' +
+            '<form id="form" autocomplete="off" novalidate>' +
+            '<div class="field"><label for="f-name">اسم العميل</label>' +
+            '<input id="f-name" name="name" type="text" enterkeyhint="next" value="' + esc(editing ? editing.name : '') + '" placeholder="مثال: أحمد محمود"></div>' +
+
+            '<div class="field"><label for="f-phone">رقم التليفون</label>' +
+            '<input id="f-phone" name="phone" type="tel" inputmode="tel" enterkeyhint="next" dir="ltr" style="text-align:right" value="' + esc(editing ? editing.phone : '') + '" placeholder="01xxxxxxxxx"></div>' +
+
+            '<div class="field"><label for="f-fault">العطل</label>' +
+            '<textarea id="f-fault" name="fault" enterkeyhint="done" placeholder="مثال: شاشة مكسورة">' + esc(editing ? editing.fault : '') + '</textarea>' +
+            '<div class="chips" id="chips">' + ['شاشة', 'بطارية', 'سوكت شحن', 'كاميرا', 'سبيكر', 'مايك', 'زرار باور', 'سوفت وير', 'مياه', 'بوردة'].map(function (f) {
+                return '<button type="button" data-act="chip" data-fault="' + f + '">' + f + '</button>';
+            }).join('') + '</div></div>' +
+
+            '<div class="field"><label for="f-cost">التكلفة <span class="opt">(جنيه — اختياري)</span></label>' +
+            '<input id="f-cost" name="cost" type="number" inputmode="decimal" min="0" step="5" value="' + esc(editing ? editing.cost : '') + '" placeholder="0"></div>' +
+
+            '<div class="err" id="form-err"></div>' +
+            '<button class="btn primary" type="submit" data-act="save">' + (editing ? 'حفظ التعديل' : 'حفظ وطباعة الليبل') + '</button>' +
+            (editing ? '<div class="btn-row"><button class="btn ghost" type="button" data-act="cancel-edit">إلغاء التعديل</button></div>' : '') +
+            '</form>';
+    }
+
+    function viewList() {
+        var q = state.query.trim().toLowerCase();
+        var list = state.tickets.slice().sort(function (a, b) { return b.ts - a.ts; });
+        if (q) {
+            list = list.filter(function (t) {
+                return (t.name + ' ' + t.phone + ' ' + t.fault + ' ' + tno(t.no)).toLowerCase().indexOf(q) >= 0;
+            });
+        }
+        var items = list.map(card).join('');
+        return '' +
+            '<div class="search"><input id="search" type="text" placeholder="دوّر بالاسم أو الرقم أو العطل" value="' + esc(state.query) + '">' +
+            '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg></div>' +
+            '<p class="count">' + (q ? 'نتايج البحث: ' + list.length : 'محفوظ: ' + state.tickets.length + ' عميل') + '</p>' +
+            '<div id="list-items">' + (items || '<div class="empty">' + (state.tickets.length ? 'مفيش نتيجة للبحث ده' : 'لسه مفيش عملاء. سجّل أول عميل من تاب «عميل جديد».') + '</div>') + '</div>';
+    }
+
+    function card(t) {
+        var dp = dparts(t.ts);
+        return '' +
+            '<article class="card" data-no="' + t.no + '">' +
+            '<div class="card-top"><span class="tno"><bdi dir="ltr">' + tno(t.no) + '</bdi></span><span class="when">' + dp.short + ' · ' + dp.time + '</span></div>' +
+            '<p class="cname">' + esc(t.name) + '</p>' +
+            '<div class="cphone"><a href="tel:' + esc(t.phone) + '">' + esc(t.phone) + '</a></div>' +
+            (t.fault ? '<div class="cfault">' + esc(t.fault) + ' · <span class="cost">' + money(t.cost) + '</span></div>'
+                : '<div class="cfault"><span class="cost">' + money(t.cost) + '</span></div>') +
+            '<div class="card-actions">' +
+            '<button class="p" data-act="label" data-no="' + t.no + '">ليبل</button>' +
+            '<button data-act="edit" data-no="' + t.no + '">تعديل</button>' +
+            '<button class="d" data-act="del" data-no="' + t.no + '">حذف</button>' +
+            '</div></article>';
+    }
+
+    function viewSettings() {
+        var sizeBtns = Object.keys(SIZES).map(function (k) {
+            return '<button data-act="size" data-size="' + k + '" aria-pressed="' + (state.settings.size === k) + '">' + SIZES[k].label + '</button>';
+        }).join('');
+
+        var densBtns = [1, 2, 3, 4, 5].map(function (d) {
+            return '<button data-act="density" data-density="' + d + '" aria-pressed="' + (Number(state.settings.density) === d) + '">' + d + '</button>';
+        }).join('');
+
+        var btLine = ('bluetooth' in navigator)
+            ? '<span style="color:var(--teal)">المتصفح ده بيدعم البلوتوث المباشر</span>'
+            : '<span style="color:var(--ink-3)">البلوتوث المباشر مش متاح في المتصفح ده — استخدم Bluefy على الآيفون، أو احفظ صورة الليبل واطبعها من تطبيق NIMBOT</span>';
+
+        return '' +
+            '<div class="field"><label for="s-shop">اسم المحل (بيظهر على الليبل)</label>' +
+            '<input id="s-shop" type="text" value="' + esc(state.settings.shop) + '"></div>' +
+            '<div class="field"><label for="s-phone">تليفون المحل <span class="opt">(اختياري)</span></label>' +
+            '<input id="s-phone" type="tel" dir="ltr" style="text-align:right" value="' + esc(state.settings.shopPhone) + '"></div>' +
+            '<button class="btn" data-act="save-settings">حفظ الإعدادات</button>' +
+
+            '<div class="sect"><h3>مقاس الليبل</h3>' +
+            '<div class="seg">' + sizeBtns + '</div>' +
+            '<p>B3S-P بياخد رولات عرض ٢٠–٧٥ مم. ٥٠×٣٠ مم هو الأشهر لليبلات الصغيرة.</p></div>' +
+
+            '<div class="sect"><h3>كثافة الطباعة</h3>' +
+            '<div class="seg">' + densBtns + '</div>' +
+            '<p>لو الطباعة باهتة زوّد الرقم، ولو بقت غامقة أو بتلزق في الرول قلّله.</p></div>' +
+
+            '<div class="sect"><h3>الطابعة</h3>' +
+            '<p>' + btLine + '</p>' +
+            '<button class="btn" data-act="test-print">اطبع ليبل تجربة</button></div>' +
+
+            '<div class="sect"><h3>البيانات</h3>' +
+            '<p>' + (state.storage ? 'البيانات محفوظة على الجهاز ده بس.' : 'متصفحك مانع الحفظ — البيانات هتضيع لو قفلت الصفحة. افتحها في Bluefy أو Safari عادي.') + '</p>' +
+            '<button class="btn" data-act="csv">تنزيل كل العملاء (CSV)</button>' +
+            '<div class="btn-row"><button class="btn small" data-act="backup">نسخة احتياطية</button>' +
+            '<button class="btn small" data-act="restore">استرجاع</button></div>' +
+            '<input type="file" id="restore-file" accept="application/json,.json" style="display:none">' +
+            '<div class="btn-row"><button class="btn ghost" data-act="wipe" style="color:var(--red)">مسح كل البيانات</button></div>' +
+            '</div>' +
+
+            '<p class="foot">الطباعة المباشرة بتستخدم مكتبة niimbluelib مفتوحة المصدر (MIT).<br>مفيش أي بيانات بتطلع من الجهاز.</p>';
+    }
+
+    /* ---------- label sheet ---------- */
+
+    function openLabel(t) {
+        var canvas = labelCanvas(t, state.settings);
+        var url = canvas.toDataURL('image/png');
+        var size = SIZES[state.settings.size] || SIZES['50x30'];
+        var root = $('#sheet-root');
+
+        root.innerHTML = '' +
+            '<div class="sheet" data-act="sheet-bg">' +
+            '<div class="sheet-card" role="dialog" aria-modal="true">' +
+            '<div class="sheet-head"><h2>ليبل <bdi dir="ltr">' + tno(t.no) + '</bdi> — ' + esc(t.name) + '</h2>' +
+            '<button data-act="close-sheet">تم</button></div>' +
+            '<div class="label-wrap"><img id="label-img" alt="ليبل العميل ' + tno(t.no) + '" src="' + url + '"></div>' +
+            '<p class="hint"><bdi dir="ltr">' + size.label.replace(' مم', '') + '</bdi> مم · <bdi dir="ltr">' + canvas.width + ' × ' + canvas.height + '</bdi> بكسل<br>اضغط مطولاً على الصورة لو عايز تحفظها</p>' +
+            '<div class="status" id="pstatus" hidden></div>' +
+            '<button class="btn teal" data-act="print" data-no="' + t.no + '">اطبع على الطابعة B3S-P</button>' +
+            '<div class="btn-row"><button class="btn" data-act="share" data-no="' + t.no + '">حفظ / مشاركة الصورة</button></div>' +
+            '<details class="more"><summary>طباعة من تطبيق NIMBOT بدل البلوتوث</summary>' +
+            '<ol class="steps">' +
+            '<li>اضغط مطولاً على صورة الليبل فوق واختار «حفظ في الصور».</li>' +
+            '<li>افتح تطبيق NIMBOT ووصّل الطابعة B3S-P بالبلوتوث.</li>' +
+            '<li>اختار مقاس الرول ' + size.label + '، وبعدين «إضافة» ← «صورة» واختار الصورة من الصور.</li>' +
+            '<li>كبّر الصورة لحد ما تملا الليبل، وبعدين اطبع.</li>' +
+            '</ol></details>' +
+            '</div></div>';
+
+        var bg = root.querySelector('.sheet');
+        if (bg) bg.addEventListener('click', function (e) { if (e.target === bg) closeSheet(); });
+    }
+
+    function closeSheet() {
+        $('#sheet-root').innerHTML = '';
+    }
+
+    function setStatus(text, kind) {
+        var el = $('#pstatus');
+        if (!el) return;
+        el.hidden = false;
+        el.className = 'status' + (kind ? ' ' + kind : '');
+        el.textContent = text;
+    }
+
+    /* ---------- printing ---------- */
+
+    function btReady() {
+        return ('bluetooth' in navigator) && typeof niimbluelib !== 'undefined';
+    }
+
+    function connectPrinter() {
+        return new Promise(function (resolve, reject) {
+            if (!btReady()) { reject(new Error('nobt')); return; }
+            if (ble.client && ble.connected) { resolve(ble.client); return; }
+
+            var client = new niimbluelib.NiimbotBluetoothClient();
+            client.on('connect', function () { ble.connected = true; });
+            client.on('disconnect', function () { ble.connected = false; ble.client = null; });
+            client.on('printprogress', function (e) {
+                var pct = Math.round(e.pagePrintProgress || 0);
+                setStatus('جاري الطباعة… ' + pct + '%');
+            });
+
+            client.connect().then(function () {
+                ble.client = client;
+                resolve(client);
+            }).catch(reject);
+        });
+    }
+
+    function printTicket(t) {
+        var btn = document.querySelector('[data-act="print"]');
+        if (btn) btn.disabled = true;
+
+        if (!btReady()) {
+            setStatus('المتصفح ده مش بيدعم البلوتوث المباشر. على الآيفون افتح الصفحة في تطبيق Bluefy، أو اطبع من تطبيق NIMBOT بالخطوات تحت.', 'bad');
+            if (btn) btn.disabled = false;
+            return;
+        }
+
+        setStatus('بندوّر على الطابعة…');
+
+        connectPrinter().then(function (client) {
+            setStatus('متوصّل بالطابعة، جاري تجهيز الليبل…');
+            var canvas = labelCanvas(t, state.settings);
+            var encoded = niimbluelib.ImageEncoder.encodeCanvas(canvas, niimbluelib.PageColorType.SingleColor, 'top');
+            var opts = {
+                totalPages: 1,
+                statusPollIntervalMs: 150,
+                statusTimeoutMs: 8000,
+                pageColor: niimbluelib.PageColorType.SingleColor,
+                density: Number(state.settings.density) || 3
+            };
+            var task;
+            try {
+                task = client.protocol.newPrintTask(state.settings.task || 'B1', opts);
+            } catch (e) {
+                setStatus('مشكلة في إعداد الطباعة: ' + (e && e.message ? e.message : e), 'bad');
+                if (btn) btn.disabled = false;
+                return;
+            }
+
+            task.printInit()
+                .then(function () { return task.printPage(encoded, 1); })
+                .then(function () { return task.waitForPageFinished(); })
+                .then(function () { return task.waitForFinished(); })
+                .then(function () {
+                    setStatus('تمت الطباعة ✓', 'ok');
+                })
+                .catch(function (e) {
+                    setStatus(printError(e), 'bad');
+                })
+                .then(function () {
+                    return task.printEnd().catch(function () { });
+                })
+                .then(function () { if (btn) btn.disabled = false; });
+        }).catch(function (e) {
+            if (btn) btn.disabled = false;
+            var m = String(e && e.message ? e.message : e);
+            if (/cancel|chooser|No device/i.test(m)) {
+                setStatus('مفيش طابعة اتاختارت. شغّل B3S-P وقرّبها من الموبايل وجرب تاني.', 'bad');
+            } else if (/NotFoundError|GATT|network/i.test(m)) {
+                setStatus('الطابعة مش بترد. اتأكد إنها شغالة ومش متوصلة بتطبيق NIMBOT، وجرب تاني.', 'bad');
+            } else {
+                setStatus('حصل خطأ: ' + m, 'bad');
+            }
+        });
+    }
+
+    function printError(e) {
+        var m = String(e && e.message ? e.message : e);
+        if (/timeout/i.test(m)) return 'الطابعة مبعتتش رد. اتأكد إن الرول متحمّل صح وجرب تاني.';
+        return 'الطباعة وقفت: ' + m;
+    }
+
+    function shareLabel(t) {
+        var canvas = labelCanvas(t, state.settings);
+        var name = 'label-' + pad3(t.no) + '.png';
+        var url = canvas.toDataURL('image/png');
+        var bin = atob(url.split(',')[1]);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        var file = new File([arr], name, { type: 'image/png' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'ليبل ' + tno(t.no) }).catch(function () { });
+            return;
+        }
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setStatus('لو مفيش حاجة اتحفظت، اضغط مطولاً على الصورة واختار «حفظ في الصور».');
+    }
+
+    /* ---------- data actions ---------- */
+
+    function findTicket(no) {
+        for (var i = 0; i < state.tickets.length; i++) if (state.tickets[i].no === Number(no)) return state.tickets[i];
+        return null;
+    }
+
+    function download(name, text, type) {
+        var blob = new Blob(['\ufeff' + text], { type: type || 'text/csv;charset=utf-8' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }
+
+    function csvText() {
+        var rows = state.tickets.slice().sort(function (a, b) { return a.no - b.no; });
+        var head = ['رقم', 'الاسم', 'الموبايل', 'العطل', 'التكلفة', 'التاريخ', 'الوقت'];
+        var q = function (v) {
+            var s = String(v == null ? '' : v);
+            return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        };
+        var lines = rows.map(function (t) {
+            var dp = dparts(t.ts);
+            return [tno(t.no), t.name, t.phone, t.fault, t.cost, dp.date, dp.time].map(q).join(',');
+        });
+        return [head.join(',')].concat(lines).join('\n');
+    }
+
+    /* ---------- events ---------- */
+
+    function saveForm(e) {
+        if (e) e.preventDefault();
+        var name = $('#f-name').value.trim();
+        var phone = $('#f-phone').value.trim();
+        var fault = $('#f-fault').value.trim();
+        var cost = $('#f-cost').value.trim();
+        var err = $('#form-err');
+
+        if (!name) { err.textContent = 'اكتب اسم العميل الأول.'; $('#f-name').focus(); return; }
+        if (!phone) { err.textContent = 'اكتب رقم التليفون.'; $('#f-phone').focus(); return; }
+        err.textContent = '';
+
+        if (state.editing) {
+            var t = findTicket(state.editing);
+            if (t) { t.name = name; t.phone = phone; t.fault = fault; t.cost = cost; }
+            state.editing = null;
+            state.tab = 'list';
+            persistTickets();
+            render();
+            window.scrollTo(0, 0);
+            return;
+        }
+
+        var rec = { no: nextNumber(), name: name, phone: phone, fault: fault, cost: cost, ts: Date.now() };
+        state.tickets.push(rec);
+        persistTickets();
+        render();
+        openLabel(rec);
+    }
+
+    function onClick(e) {
+        var el = e.target.closest('[data-act]');
+        if (!el) return;
+        var act = el.getAttribute('data-act');
+        var no = el.getAttribute('data-no');
+
+        if (act === 'tab') {
+            state.tab = el.getAttribute('data-tab');
+            state.editing = null;
+            render();
+            window.scrollTo(0, 0);
+            return;
+        }
+
+        if (act === 'chip') {
+            var ta = $('#f-fault');
+            var val = el.getAttribute('data-fault');
+            ta.value = ta.value.trim() ? ta.value.trim() + ' + ' + val : val;
+            ta.focus();
+            return;
+        }
+
+        if (act === 'save') { saveForm(e); return; }
+
+        if (act === 'cancel-edit') { state.editing = null; render(); return; }
+
+        if (act === 'label') { var t = findTicket(no); if (t) openLabel(t); return; }
+
+        if (act === 'edit') {
+            state.editing = Number(no);
+            state.tab = 'new';
+            render();
+            window.scrollTo(0, 0);
+            return;
+        }
+
+        if (act === 'del') {
+            if (!el.classList.contains('confirm')) {
+                el.classList.add('confirm');
+                el.textContent = 'متأكد؟';
+                setTimeout(function () {
+                    el.classList.remove('confirm');
+                    el.textContent = 'حذف';
+                }, 4000);
+                return;
+            }
+            state.tickets = state.tickets.filter(function (x) { return x.no !== Number(no); });
+            persistTickets();
+            render();
+            return;
+        }
+
+        if (act === 'close-sheet' || act === 'sheet-bg') { closeSheet(); return; }
+
+        if (act === 'print') { var pt = findTicket(no); if (pt) printTicket(pt); return; }
+
+        if (act === 'share') { var st = findTicket(no); if (st) shareLabel(st); return; }
+
+        if (act === 'size') {
+            state.settings.size = el.getAttribute('data-size');
+            persistSettings();
+            render();
+            return;
+        }
+
+        if (act === 'density') {
+            state.settings.density = Number(el.getAttribute('data-density'));
+            persistSettings();
+            render();
+            return;
+        }
+
+        if (act === 'save-settings') {
+            state.settings.shop = $('#s-shop').value.trim() || 'صيانة المحمول';
+            state.settings.shopPhone = $('#s-phone').value.trim();
+            persistSettings();
+            render();
+            return;
+        }
+
+        if (act === 'test-print') {
+            var demo = { no: Number(state.settings.next) || 1, name: 'عميل تجربة', phone: '01000000000', fault: 'تجربة طباعة', cost: '0', ts: Date.now() };
+            openLabel(demo);
+            return;
+        }
+
+        if (act === 'csv') {
+            download('customers-' + new Date().toISOString().slice(0, 10) + '.csv', csvText());
+            return;
+        }
+
+        if (act === 'backup') {
+            download('repair-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ tickets: state.tickets, settings: state.settings }), 'application/json');
+            return;
+        }
+
+        if (act === 'restore') { $('#restore-file').click(); return; }
+
+        if (act === 'wipe') {
+            if (!el.classList.contains('confirm')) {
+                el.classList.add('confirm');
+                el.textContent = 'اضغط تاني للمسح النهائي';
+                setTimeout(function () { el.classList.remove('confirm'); el.textContent = 'مسح كل البيانات'; }, 4000);
+                return;
+            }
+            state.tickets = [];
+            state.settings.next = 1;
+            persistTickets();
+            persistSettings();
+            render();
+            return;
+        }
+    }
+
+    function onInput(e) {
+        if (e.target.id === 'search') {
+            state.query = e.target.value;
+            var list = state.tickets.slice().sort(function (a, b) { return b.ts - a.ts; });
+            var q = state.query.trim().toLowerCase();
+            if (q) list = list.filter(function (t) {
+                return (t.name + ' ' + t.phone + ' ' + t.fault + ' ' + tno(t.no)).toLowerCase().indexOf(q) >= 0;
+            });
+            var box = $('#list-items');
+            if (box) box.innerHTML = list.map(card).join('') || '<div class="empty">مفيش نتيجة للبحث ده</div>';
+            var c = document.querySelector('.count');
+            if (c) c.textContent = q ? 'نتايج البحث: ' + list.length : 'محفوظ: ' + state.tickets.length + ' عميل';
+        }
+    }
+
+    function onRestore(e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+            try {
+                var data = JSON.parse(String(reader.result));
+                var incoming = Array.isArray(data) ? data : (data.tickets || []);
+                var byNo = {};
+                state.tickets.forEach(function (t) { byNo[t.no] = t; });
+                incoming.forEach(function (t) { if (t && t.no) byNo[t.no] = t; });
+                state.tickets = Object.keys(byNo).map(function (k) { return byNo[k]; });
+                if (data.settings) assign(state.settings, data.settings);
+                persistTickets();
+                persistSettings();
+                render();
+                alert('تم استرجاع ' + incoming.length + ' عميل.');
+            } catch (err) {
+                alert('الملف مش مقروء.');
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function render() {
+        document.getElementById('app').innerHTML = shell();
+        var form = $('#form');
+        if (form) form.addEventListener('submit', saveForm);
+        var restore = $('#restore-file');
+        if (restore) restore.addEventListener('change', onRestore);
+    }
+
+    function boot() {
+        load();
+        render();
+        if ('serviceWorker' in navigator && location.protocol === 'https:') {
+            navigator.serviceWorker.register('./sw.js').catch(function () { });
+        }
+        var app = document.getElementById('app');
+        app.addEventListener('click', onClick);
+        app.addEventListener('input', onInput);
+
+        window.addEventListener('beforeunload', function () { persistTickets(); });
+    }
+
+    window.__repair = { labelCanvas: labelCanvas, state: state };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+})();
