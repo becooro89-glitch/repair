@@ -353,7 +353,7 @@
 
         return '' +
             '<header class="topbar"><div class="wrap topbar-in">' +
-            '<div class="brand"><span class="brand-mark"></span><h1 class="shop-name">' + esc(state.settings.shop || 'صيانة المحمول') + '</h1></div>' +
+            '<div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.6"/><path d="M10.6 18.4h2.8"/></svg></span><h1 class="shop-name">' + esc(state.settings.shop || 'صيانة المحمول') + '</h1></div>' +
             '<span class="today">' + esc(todayLine()) + '</span>' +
             '</div></header>' +
             '<main class="wrap view" id="view">' + view() + '</main>' +
