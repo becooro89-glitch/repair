@@ -16,7 +16,9 @@
         '50x70': { w: 50, h: 70, label: '50 × 70 مم' }
     };
 
-    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: 0, offY: 10, fontScale: 80 };   /* the shop's calibrated values, used on any new device */
+    /* the shop's calibrated print values - used on any new device and by the reset button */
+    var OFF_X_DEF = 0, OFF_Y_DEF = 10, FONT_DEF = 80;
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: OFF_X_DEF, offY: OFF_Y_DEF, fontScale: FONT_DEF };
 
     var state = {
         tickets: [],
@@ -242,7 +244,7 @@
     var FONT_MIN = 70, FONT_MAX = 130;
 
     function clampFont(v) {
-        v = Math.round(Number(v) || 100);
+        v = Math.round(Number(v) || FONT_DEF);
         if (v < FONT_MIN) v = FONT_MIN;
         if (v > FONT_MAX) v = FONT_MAX;
         return v;
@@ -1003,8 +1005,8 @@
 
         if (act === 'nudge') {
             var ax = el.getAttribute('data-ax');
-            if (ax === 'reset') { state.settings.offX = 0; state.settings.offY = 0; state.settings.fontScale = 100; }
-            else if (ax === 'fontScale') { state.settings.fontScale = clampFont((Number(state.settings.fontScale) || 100) + Number(el.getAttribute('data-d') || 0)); }
+            if (ax === 'reset') { state.settings.offX = OFF_X_DEF; state.settings.offY = OFF_Y_DEF; state.settings.fontScale = FONT_DEF; }
+            else if (ax === 'fontScale') { state.settings.fontScale = clampFont((Number(state.settings.fontScale) || FONT_DEF) + Number(el.getAttribute('data-d') || 0)); }
             else { state.settings[ax] = clampOff((Number(state.settings[ax]) || 0) + Number(el.getAttribute('data-d') || 0)); }
             persistSettings();
             syncNudge();
