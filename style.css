@@ -360,3 +360,38 @@ article.card {
 .nval { flex: 0 0 auto; min-width: 34px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 .nudge { direction: ltr; }   /* minus on the left, plus on the right, so the slider matches the axis */
 .field label .nval { float: left; }
+
+/* ---------- polish pass ---------- */
+:root {
+    --bg: #f4f6f7;
+    --teal: #2b6357;
+    --hair: #e6e9ea;
+    --shadow: 0 1px 2px rgba(20, 30, 34, .05);
+}
+.topbar { box-shadow: 0 1px 0 rgba(20,30,34,.04); }
+.brand-mark { display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(43,99,87,.28); }
+.brand-mark svg { width: 18px; height: 18px; display: block; }
+.shop-name { font-size: 19px; letter-spacing: -.2px; }
+.today { background: #f1f3f4; border-radius: 999px; padding: 5px 11px; font-weight: 600; }
+.card, .sect, article.card { box-shadow: var(--shadow); }
+.view { padding-top: 16px; }
+.card, .sect { margin-bottom: 12px; }
+.stamp .chip:first-child { background: var(--teal-soft); border-color: #d6e6e1; color: var(--teal); }
+.stamp .chip:first-child b { color: var(--teal); }
+input[type=text], input[type=tel], input[type=number], textarea { background: #f7f8f9; border-color: #e3e7e8; }
+input:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(43,99,87,.10); }
+.btn.primary, .btn.teal { box-shadow: 0 2px 8px rgba(43,99,87,.22); }
+.tab.on .tab-ico { background: var(--teal-soft); border-radius: 12px; padding: 4px 14px; }
+.tab.on { color: var(--teal); }
+.tab-ico { display: flex; align-items: center; justify-content: center; transition: none; }
+.sect h3::before {
+    content: ''; display: inline-block; width: 4px; height: 15px; border-radius: 2px;
+    background: var(--teal); margin-inline-end: 9px; vertical-align: -2px;
+}
+.sheet-head h2 { font-size: 17px; }
+.label-wrap { background: #e9edef; border: 0; padding: 14px; }
+.label-canvas { border-radius: 8px; box-shadow: 0 2px 10px rgba(20,30,34,.14); }
+.hint { line-height: 1.6; }
+.cname { font-size: 17.5px; letter-spacing: -.2px; }
+.card-actions button { border-radius: 12px; }
+.seg button, .card-actions button, .chips button { -webkit-user-select: none; user-select: none; }
