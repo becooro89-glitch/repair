@@ -358,3 +358,5 @@ article.card {
 }
 .nbtn:active { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); }
 .nval { flex: 0 0 auto; min-width: 34px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.nudge { direction: ltr; }   /* minus on the left, plus on the right, so the slider matches the axis */
+.field label .nval { float: left; }
