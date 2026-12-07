@@ -338,3 +338,23 @@ article.card {
     user-select: all;
 }
 .imgview { background: var(--bg); }
+
+/* --- print offset card --- */
+#off-prev { width: 100%; height: auto; display: block; margin: 10px 0 4px; border: 1px solid var(--hair); border-radius: 12px; background: #fff; }
+.nudge { display: flex; align-items: center; gap: 8px; }
+.nudge input[type="range"] {
+    -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0;
+    height: 10px; margin: 0; border-radius: 999px; background: var(--hair); border: 0;
+}
+.nudge input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 30px; height: 30px;
+    border-radius: 50%; background: var(--teal); border: 3px solid #fff;
+}
+.nudge input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--teal); border: 3px solid #fff; }
+.nbtn {
+    flex: 0 0 auto; width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--hair);
+    background: var(--card); color: var(--ink); font-size: 22px; line-height: 1; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.nbtn:active { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); }
+.nval { flex: 0 0 auto; min-width: 34px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
