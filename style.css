@@ -409,3 +409,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .sect { min-width: 0; box-sizing: border-box; }
 .sect img, .label-wrap img { max-width: 100%; height: auto; }
 .label-wrap { box-sizing: border-box; overflow: hidden; }
+
+/* preview wrapper: one fixed box, image scales inside it, nothing can overhang the card */
+.pv-wrap { width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; margin: 10px auto 4px;
+  border: 1px solid var(--hair); border-radius: 12px; background: #fff; }
+.pv-wrap img { display: block; width: 100%; max-width: 100%; height: auto; margin: 0; border: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
