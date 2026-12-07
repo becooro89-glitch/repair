@@ -6,6 +6,9 @@
     var LS_S = 'repair.settings.v1';
     var FONT = '"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
 
+    /* أزرار العطل السريعة - عدّل القايمة دي بس لو عايز تغيّر الأزرار */
+    var CHIPS = ['شاشة', 'بطارية', 'سوكت شحن', 'شحن', 'شبكة', 'سبيكر', 'مايك', 'زرار بور', 'فاصل بور', 'سوفت وير', 'بوردة'];
+
     var SIZES = {
         '50x30': { w: 50, h: 30, label: '50 × 30 مم' },
         '40x30': { w: 40, h: 30, label: '40 × 30 مم' },
@@ -262,7 +265,7 @@
 
             '<div class="field"><label for="f-fault">العطل</label>' +
             '<textarea id="f-fault" name="fault" enterkeyhint="done" placeholder="مثال: شاشة مكسورة">' + esc(editing ? editing.fault : '') + '</textarea>' +
-            '<div class="chips" id="chips">' + ['شاشة', 'بطارية', 'سوكت شحن', 'كاميرا', 'سبيكر', 'مايك', 'زرار باور', 'سوفت وير', 'مياه', 'بوردة'].map(function (f) {
+            '<div class="chips" id="chips">' + CHIPS.map(function (f) {
                 return '<button type="button" data-act="chip" data-fault="' + f + '">' + f + '</button>';
             }).join('') + '</div></div>' +
 
