@@ -199,16 +199,16 @@
         }
         var twoLines = faultLines.length > 1;
 
-        var fName = sz(Math.max(12, Math.round(H * 0.195)));
-        var fPhone = sz(Math.max(9, Math.round(H * 0.135)));
+        var fName = sz(Math.max(12, Math.round(H * (twoLines ? 0.170 : 0.195))));
+        var fPhone = sz(Math.max(9, Math.round(H * (twoLines ? 0.120 : 0.135))));
         var fCost = sz(Math.max(10, Math.round(H * (twoLines ? 0.120 : 0.170))));
 
-        var yShop = Math.round(H * 0.115);
-        var yRule = Math.round(H * 0.190);
-        var yName = Math.round(H * (twoLines ? 0.360 : 0.390));
-        var yPhone = Math.round(H * (twoLines ? 0.490 : 0.535));
-        var yFault = Math.round(H * (twoLines ? 0.660 : 0.715));
-        var yFault2 = Math.round(H * 0.830);
+        var yShop = Math.round(H * 0.110);
+        var yRule = Math.round(H * 0.200);
+        var yName = Math.round(H * (twoLines ? 0.345 : 0.390));
+        var yPhone = Math.round(H * (twoLines ? 0.485 : 0.535));
+        var yFault = Math.round(H * (twoLines ? 0.650 : 0.715));
+        var yFault2 = Math.round(H * 0.820);
         var yBottom = Math.round(H * (twoLines ? 0.965 : 0.925));
 
         /* date + time, top right (the shop name is not printed on the label) */
