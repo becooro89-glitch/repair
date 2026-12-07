@@ -1,5 +1,5 @@
 /* offline cache for the repair app */
-var CACHE = 'repair-v10';
+var CACHE = 'repair-v11';
 var ASSETS = ['./', './index.html', './app.js', './style.css', './niimbot.min.js', './icon-180.png', './manifest.json'];
 
 self.addEventListener('install', function (e) {
