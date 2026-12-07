@@ -165,51 +165,20 @@
         var sz = function (base) { return kf === 1 ? base : Math.max(6, Math.round(base * kf)); };
         var fTop = sz(Math.max(9, Math.round(H * 0.095)));
 
-        /* the fault is bold and sits in the middle of the label, at the same weight
-           and nearly the same size as the name - it reads first because it is bold
-           and centred in the flow, not because it is oversized */
+        /* the fault reads like the rest of the label: same size as the phone line,
+           regular weight, one line - it just sits in the middle of the flow */
         var faultText = String(t.fault || '').trim();
-        var fFault = sz(Math.max(11, Math.round(H * 0.195)));
-        var fFloor = sz(Math.max(9, Math.round(H * 0.140)));
-        var faultLines = [];
-
-        function wrapAll(px) {
-            var words = faultText.split(/\s+/).filter(Boolean), l1 = '', l2 = '';
-            ctx.font = '700 ' + px + 'px ' + FONT;
-            for (var i = 0; i < words.length; i++) {
-                var t1 = l1 ? l1 + ' ' + words[i] : words[i];
-                if (!l2 && ctx.measureText(t1).width <= inner) { l1 = t1; continue; }
-                var t2 = l2 ? l2 + ' ' + words[i] : words[i];
-                if (ctx.measureText(t2).width <= inner) { l2 = t2; } else { return null; }
-            }
-            return l2 ? [l1, l2] : (l1 ? [l1] : []);
-        }
-
-        if (faultText) {
-            ctx.font = '700 ' + fFault + 'px ' + FONT;
-            if (ctx.measureText(faultText).width <= inner) {
-                faultLines = [faultText];
-            } else {
-                for (var fq = fFault; fq >= fFloor; fq--) {
-                    var wq = wrapAll(fq);
-                    if (wq) { faultLines = wq; fFault = fq; break; }
-                    if (fq === fFloor) { faultLines = [faultText]; fFault = fFloor; }
-                }
-            }
-        }
-        var twoLines = faultLines.length > 1;
-
-        var fName = sz(Math.max(12, Math.round(H * (twoLines ? 0.170 : 0.195))));
-        var fPhone = sz(Math.max(9, Math.round(H * (twoLines ? 0.120 : 0.135))));
-        var fCost = sz(Math.max(10, Math.round(H * (twoLines ? 0.120 : 0.170))));
+        var fName = sz(Math.max(12, Math.round(H * 0.195)));
+        var fPhone = sz(Math.max(9, Math.round(H * 0.135)));
+        var fFault = fPhone;
+        var fCost = sz(Math.max(10, Math.round(H * 0.170)));
 
         var yShop = Math.round(H * 0.110);
         var yRule = Math.round(H * 0.200);
-        var yName = Math.round(H * (twoLines ? 0.345 : 0.390));
-        var yPhone = Math.round(H * (twoLines ? 0.485 : 0.535));
-        var yFault = Math.round(H * (twoLines ? 0.650 : 0.715));
-        var yFault2 = Math.round(H * 0.820);
-        var yBottom = Math.round(H * (twoLines ? 0.965 : 0.925));
+        var yName = Math.round(H * 0.390);
+        var yPhone = Math.round(H * 0.535);
+        var yFault = Math.round(H * 0.690);
+        var yBottom = Math.round(H * 0.925);
 
         /* date + time, top right (the shop name is not printed on the label) */
         var dp = dparts(t.ts || Date.now());
@@ -239,13 +208,11 @@
         fitFont(ctx, t.phone || '', inner * 0.78, fPhone, '400');
         ctx.fillText(t.phone || '', right, yPhone);
 
-        /* fault - bold, the biggest thing on the label, up to two lines */
+        /* fault - one line, same size and weight as the rest of the rows */
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
-        for (var fl = 0; fl < faultLines.length; fl++) {
-            fitFont(ctx, faultLines[fl], inner, fFault, '700');
-            ctx.fillText(faultLines[fl], right, fl === 0 ? yFault : yFault2);
-        }
+        fitFont(ctx, faultText, inner, fFault, '400');
+        ctx.fillText(faultText, right, yFault);
 
         /* cost, right of the bottom row */
         var costText = money(t.cost);
