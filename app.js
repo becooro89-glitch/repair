@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    var APP_VER = 'v45';   /* shown on screen so the phone can be checked against the live version */
+    var APP_VER = 'v46';   /* shown on screen so the phone can be checked against the live version */
     var LS_T = 'repair.tickets.v1';
     var LS_S = 'repair.settings.v1';
     var FONT = '"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
@@ -134,6 +134,23 @@
         return size;
     }
 
+    /* one line that never shrinks below a readable size: it shrinks to the floor, then ends
+       with an ellipsis, so a long name or a long fault stays legible instead of turning into a hairline */
+    function fitLine(ctx, text, maxW, px, weight, minPx) {
+        var full = String(text || '');
+        var size = fitFont(ctx, full, maxW, px, weight);
+        var floor = Math.max(7, Math.round(minPx));
+        var out = full;
+        if (size < floor) {
+            size = floor;
+            ctx.font = weight + ' ' + size + 'px ' + FONT;
+            while (out.length > 1 && ctx.measureText(out + '\u2026').width > maxW) out = out.slice(0, -1);
+            if (out.length < full.length) out = out.replace(/[\s\u0640]+$/, '') + '\u2026';
+        }
+        ctx.font = weight + ' ' + size + 'px ' + FONT;
+        return out;
+    }
+
     function wrapTwo(ctx, text, maxW, px, weight) {
         var words = String(text || '').trim().split(/\s+/).filter(Boolean);
         if (!words.length) return [];
@@ -222,8 +239,7 @@
         /* customer name */
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
-        fitFont(ctx, t.name || '—', inner, fName, '700');
-        ctx.fillText(t.name || '—', right, yName);
+        ctx.fillText(fitLine(ctx, t.name || '—', inner, fName, '700', Math.round(fName * 0.62)), right, yName);
 
         /* phone */
         ctx.direction = 'rtl';
@@ -234,8 +250,7 @@
         /* fault - one line, same size and weight as the rest of the rows */
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
-        fitFont(ctx, faultText, inner, fFault, '400');
-        ctx.fillText(faultText, right, yFault);
+        ctx.fillText(fitLine(ctx, faultText, inner, fFault, '400', Math.round(fFault * 0.62)), right, yFault);
 
         /* cost, right of the bottom row */
         var costText = money(t.cost);
