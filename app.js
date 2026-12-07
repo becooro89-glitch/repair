@@ -171,7 +171,7 @@
         var yName = Math.round(H * 0.41);
         var yPhone = Math.round(H * 0.555);
         var yFault = Math.round(H * 0.70);
-        var yBottom = Math.round(H * 0.935);
+        var yBottom = Math.round(H * 0.925);
 
         /* shop name, right */
         var shop = String(settings.shop || '').trim() || 'صيانة المحمول';
