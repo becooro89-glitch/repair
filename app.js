@@ -142,7 +142,9 @@
 
         var fs = Math.min(W, H * 1.5) / 400;      /* scale from the 400px-wide design */
         var pad = Math.max(6, Math.round(W * 0.035));
-        var inner = W - pad * 2;
+        var inset = Math.max(3, Math.round(W * 0.014));  /* extra margin so Arabic glyph overhang never touches the edge */
+        var right = W - pad - inset;
+        var inner = W - pad * 2 - inset;
 
         var fShop = Math.max(9, 24 * fs);
         var fName = Math.max(12, 38 * fs);
@@ -163,7 +165,7 @@
         var shop = String(settings.shop || '').trim() || 'صيانة المحمول';
         ctx.textAlign = 'right';
         fitFont(ctx, shop, inner * 0.62, fShop, '700');
-        ctx.fillText(shop, W - pad, yShop);
+        ctx.fillText(shop, right, yShop);
 
         /* ticket number, left */
         ctx.direction = 'ltr';
@@ -178,26 +180,26 @@
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
         fitFont(ctx, t.name || '—', inner, fName, '700');
-        ctx.fillText(t.name || '—', W - pad, yName);
+        ctx.fillText(t.name || '—', right, yName);
 
         /* phone */
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
         fitFont(ctx, t.phone || '', inner * 0.72, fPhone, '400');
-        ctx.fillText(t.phone || '', W - pad, yPhone);
+        ctx.fillText(t.phone || '', right, yPhone);
 
         /* fault, up to two lines */
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
         var lines = wrapTwo(ctx, t.fault || '', inner, fFault, '400');
         ctx.font = '400 ' + fFault + 'px ' + FONT;
-        if (lines[0]) ctx.fillText(lines[0], W - pad, yFault);
-        if (lines[1]) ctx.fillText(lines[1], W - pad, yFault2);
+        if (lines[0]) ctx.fillText(lines[0], right, yFault);
+        if (lines[1]) ctx.fillText(lines[1], right, yFault2);
 
         /* cost, right of the bottom row */
         ctx.textAlign = 'right';
         fitFont(ctx, money(t.cost), inner * 0.45, fCost, '700');
-        ctx.fillText(money(t.cost), W - pad, yBottom);
+        ctx.fillText(money(t.cost), right, yBottom);
 
         /* date + time, left of the bottom row */
         var dp = dparts(t.ts || Date.now());
