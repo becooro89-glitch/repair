@@ -386,7 +386,19 @@
                 '<div class="btn-row"><button class="btn" data-act="share" data-no="' + t.no + '">حفظ / مشاركة الصورة</button></div>' +
                 '<div class="btn-row"><button class="btn ghost small" data-act="diag">تشخيص الاتصال بالطابعة</button></div>' +
                 '<div class="btn-row"><button class="btn ghost small" data-act="copy-log">نسخ سطور التشخيص</button></div>' +
-                '<div class="more-lite"><p class="hint">طباعة من تطبيق NIMBOT بدل البلوتوث: احفظ الصورة، وبعدين من NIMBOT اختار «صورة» واطبعها بمقاس ' + size.label + '.</p></div>' +
+                '<div class="more-lite">' +
+                '<h3 class="steps-title">طباعة الليبل من تطبيق NIIMBOT (من غير بلوتوث من المتصفح)</h3>' +
+                '<ol class="steps">' +
+                '<li>اضغط «حفظ / مشاركة الصورة». لو ظهرت قائمة المشاركة اختار «حفظ الصورة». لو ما ظهرتش، الصورة هتفتح لوحدها — اضغط عليها مطولاً واختار «حفظ في الصور».</li>' +
+                '<li>افتح تطبيق NIIMBOT وشغّل الطابعة B3S-P.</li>' +
+                '<li>لو الطابعة مش موصولة في التطبيق: «أنا» ← «جهازي» ← «إضافة جهاز» واختار B3S-P.</li>' +
+                '<li>من أول التطبيق اضغط «+» أو «تسمية جديدة»، واختار مقاس الرول ' + size.label + '.</li>' +
+                '<li>من أدوات التصميم اختار «صورة» (Image)، واختار الصورة اللي حفظتها من الاستوديو.</li>' +
+                '<li>اسحب أركان الصورة لحد ما تملا الليبل بالكامل.</li>' +
+                '<li>اضغط «طباعة».</li>' +
+                '</ol>' +
+                '<p class="hint">لو رجعت تجرب البلوتوث من المتصفح: اقفل تطبيق NIIMBOT الأول — الطابعة بتتكلم مع جهاز/تطبيق واحد بس في نفس الوقت.</p>' +
+                '</div>' +
                 '</div></div>';
 
             /* draw once, straight into a canvas already in the DOM - no data URL, no <img> */
@@ -612,33 +624,58 @@
         });
     }
 
-    function shareLabel(t) {
-        var canvas = labelCanvas(t, state.settings);
-        var name = 'label-' + pad3(t.no) + '.png';
-        var url = canvas.toDataURL('image/png');
-        var bin = atob(url.split(',')[1]);
-        var arr = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        var file = new File([arr], name, { type: 'image/png' });
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: 'ليبل ' + tno(t.no) }).catch(function () { });
-            return;
-        }
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setStatus('لو مفيش حاجة اتحفظت، اضغط مطولاً على الصورة واختار «حفظ في الصور».');
+    function canvasToFile(canvas, name) {
+        try {
+            var url = canvas.toDataURL('image/png');
+            var bin = atob(url.split(',')[1]);
+            var arr = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            return new File([arr], name, { type: 'image/png' });
+        } catch (e) { return null; }
     }
 
-    /* ---------- data actions ---------- */
+    /* lazy: the PNG is only produced when he taps save */
+    function saveLabel(t) {
+        var canvas = labelCanvas(t, state.settings);
+        var name = 'label-' + pad3(t.no) + '.png';
+        var file = canvasToFile(canvas, name);
 
-    function findTicket(no) {
-        for (var i = 0; i < state.tickets.length; i++) if (state.tickets[i].no === Number(no)) return state.tickets[i];
-        return null;
+        var canShareFiles = false;
+        try { canShareFiles = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { canShareFiles = false; }
+
+        if (canShareFiles) {
+            navigator.share({ files: [file], title: 'ليبل ' + tno(t.no) })
+                .then(function () { setStatus('لو اخترت «حفظ الصورة» بقت في الصور ✓', 'ok'); })
+                .catch(function () { openImage(t); });
+            return;
+        }
+        openImage(t);
+    }
+
+    function openImage(t) {
+        var size = SIZES[state.settings.size] || SIZES['50x30'];
+        var canvas = labelCanvas(t, state.settings);
+        var name = 'label-' + pad3(t.no) + '.png';
+        var url;
+        try { url = canvas.toDataURL('image/png'); } catch (e) { setStatus('مش قادر أجهّز الصورة: ' + errText(e), 'bad'); return; }
+
+        var root = $('#sheet-root');
+        var old = root.innerHTML;
+        var box = document.createElement('div');
+        box.className = 'sheet sheet-lite imgview';
+        box.innerHTML =
+            '<div class="sheet-card sheet-lite-card">' +
+            '<div class="sheet-head"><h2>صورة الليبل</h2><button data-act="close-image">رجوع</button></div>' +
+            '<p class="hint">اضغط مطولاً على الصورة ← «حفظ في الصور».</p>' +
+            '<img class="label-img" alt="ليبل ' + tno(t.no) + '" src="' + url + '">' +
+            '<p class="hint">مقاس الصورة <bdi dir="ltr">' + canvas.width + ' × ' + canvas.height + '</bdi> بكسل = ' + size.label + ' عند ٢٠٣ نقطة/بوصة.</p>' +
+            '<a class="btn" download="' + name + '" href="' + url + '">تنزيل الصورة (لو الحفظ المطول مش شغال)</a>' +
+            '</div>';
+        root.appendChild(box);
+
+        box.querySelector('[data-act="close-image"]').addEventListener('click', function () {
+            root.removeChild(box);
+        });
     }
 
     function download(name, text, type) {
@@ -763,7 +800,7 @@
             return;
         }
 
-        if (act === 'share') { var st = findTicket(no); if (st) shareLabel(st); return; }
+        if (act === 'share') { var st = findTicket(no); if (st) saveLabel(st); return; }
 
         if (act === 'size') {
             state.settings.size = el.getAttribute('data-size');
@@ -891,8 +928,14 @@
     function boot() {
         load();
         render();
-        if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        var isBluefy = /Bluefy/i.test(navigator.userAgent);
+        if ('serviceWorker' in navigator && location.protocol === 'https:' && !isBluefy) {
             navigator.serviceWorker.register('./sw.js').catch(function () { });
+        }
+        if (isBluefy && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            navigator.serviceWorker.getRegistrations().then(function (rs) {
+                rs.forEach(function (r) { r.unregister(); });
+            }).catch(function () { });
         }
         var app = document.getElementById('app');
         app.addEventListener('click', onClick);
