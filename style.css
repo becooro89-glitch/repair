@@ -395,3 +395,9 @@ input:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(43,99,87,.10); }
 .cname { font-size: 17.5px; letter-spacing: -.2px; }
 .card-actions button { border-radius: 12px; }
 .seg button, .card-actions button, .chips button { -webkit-user-select: none; user-select: none; }
+
+/* keep the page from ever scrolling sideways on iOS (the preview card must stay fully visible) */
+html, body { max-width: 100%; overflow-x: hidden; }
+.sect, .card, article.card, .field, .nudge, #off-prev { max-width: 100%; }
+.nudge input[type="range"] { flex: 1 1 0; width: 100%; min-width: 0; }
+#off-prev { margin-inline: auto; }
