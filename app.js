@@ -152,6 +152,113 @@
         ctx.textBaseline = 'alphabetic';
         ctx.direction = 'rtl';
 
+        var pad = Math.max(5, Math.round(W * 0.032));
+        var inset = Math.max(3, Math.round(W * 0.014));  /* extra margin so Arabic glyph overhang never touches the edge */
+        var right = W - pad - inset;
+        var inner = W - pad * 2 - inset;
+        var left = pad + inset;                          /* ticket + date start here, with a real margin */
+
+        /* sizes follow the label height, so a 40x20 label uses its space instead of shrinking everything */
+        var fShop = Math.max(9, Math.round(H * 0.082));
+        var fName = Math.max(13, Math.round(H * 0.205));
+        var fPhone = Math.max(10, Math.round(H * 0.145));
+        var fFault = Math.max(9, Math.round(H * 0.135));
+        var fCost = Math.max(11, Math.round(H * 0.168));
+        var fDate = Math.max(8, Math.round(H * 0.108));
+
+        var yShop = Math.round(H * 0.145);
+        var yRule = Math.round(H * 0.185);
+        var yName = Math.round(H * 0.41);
+        var yPhone = Math.round(H * 0.555);
+        var yFault = Math.round(H * 0.70);
+        var yBottom = Math.round(H * 0.935);
+
+        /* shop name, right */
+        var shop = String(settings.shop || '').trim() || 'صيانة المحمول';
+        ctx.textAlign = 'right';
+        fitFont(ctx, shop, inner * 0.56, fShop, '700');
+        ctx.fillText(shop, right, yShop);
+
+        /* ticket number, left, kept clear of both edges */
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'left';
+        ctx.font = '700 ' + fShop + 'px ' + FONT;
+        ctx.fillText(tno(t.no), left, yShop);
+
+        /* rule */
+        ctx.fillRect(left, yRule, right - left, Math.max(1, Math.round(H * 0.009)));
+
+        /* customer name */
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        fitFont(ctx, t.name || '—', inner, fName, '700');
+        ctx.fillText(t.name || '—', right, yName);
+
+        /* phone */
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        fitFont(ctx, t.phone || '', inner * 0.78, fPhone, '400');
+        ctx.fillText(t.phone || '', right, yPhone);
+
+        /* fault - one line, as large as the width allows */
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        fitFont(ctx, t.fault || '', inner, fFault, '400');
+        ctx.fillText(t.fault || '', right, yFault);
+
+        /* cost, right of the bottom row */
+        var costText = money(t.cost);
+        ctx.direction = 'rtl';
+        ctx.textAlign = 'right';
+        fitFont(ctx, costText, inner * 0.45, fCost, '700');
+        ctx.fillText(costText, right, yBottom);
+        var costW = ctx.measureText(costText).width;
+
+        /* date (with year) + time, left of the bottom row */
+        var dp = dparts(t.ts || Date.now());
+        var dateText = dp.date + ' · ' + dp.time;
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'left';
+        fitFont(ctx, dateText, Math.max(40, inner - costW - 10), fDate, '400');
+        ctx.fillText(dateText, left, yBottom);
+
+        return c;
+    }
+
+    function wrapTwo(ctx, text, maxW, px, weight) {
+        var words = String(text || '').trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return [];
+        var lines = [''];
+        for (var i = 0; i < words.length; i++) {
+            var probe = (lines[lines.length - 1] ? lines[lines.length - 1] + ' ' : '') + words[i];
+            ctx.font = weight + ' ' + px + 'px ' + FONT;
+            if (ctx.measureText(probe).width <= maxW || lines[lines.length - 1] === '') {
+                lines[lines.length - 1] = probe;
+            } else if (lines.length < 2) {
+                lines.push(words[i]);
+            } else {
+                var last = lines[1];
+                while (last.length > 2 && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+                lines[1] = last + '…';
+                break;
+            }
+        }
+        return lines;
+    }
+
+    function labelCanvas(t, settings) {
+        var size = SIZES[settings.size] || SIZES['50x30'];
+        var W = Math.round(size.w * 8);   /* 203 dpi = 8 dots per mm */
+        var H = Math.round(size.h * 8);
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#000';
+        ctx.textBaseline = 'alphabetic';
+        ctx.direction = 'rtl';
+
         var fs = Math.min(W, H * 1.5) / 400;      /* scale from the 400px-wide design */
         var pad = Math.max(6, Math.round(W * 0.035));
         var inset = Math.max(3, Math.round(W * 0.014));  /* extra margin so Arabic glyph overhang never touches the edge */
