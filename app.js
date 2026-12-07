@@ -197,13 +197,13 @@
         var fPhone = sz(Math.max(9, Math.round(H * (twoLines ? 0.105 : 0.115))));
         var fCost = sz(Math.max(10, Math.round(H * (twoLines ? 0.110 : 0.125))));
 
-        var yShop = Math.round(H * 0.135);
-        var yRule = Math.round(H * 0.185);
+        var yShop = Math.round(H * 0.115);
+        var yRule = Math.round(H * 0.190);
         var yName = Math.round(H * (twoLines ? 0.320 : 0.345));
         var yPhone = Math.round(H * (twoLines ? 0.450 : 0.485));
-        var yFault = Math.round(H * (twoLines ? 0.620 : 0.700));
-        var yFault2 = Math.round(H * 0.780);
-        var yBottom = Math.round(H * (twoLines ? 0.940 : 0.930));
+        var yFault = Math.round(H * (twoLines ? 0.635 : 0.700));
+        var yFault2 = Math.round(H * 0.790);
+        var yBottom = Math.round(H * (twoLines ? 0.945 : 0.930));
 
         /* date + time, top right (the shop name is not printed on the label) */
         var dp = dparts(t.ts || Date.now());
