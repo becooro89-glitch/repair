@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    var APP_VER = 'v47';   /* shown on screen so the phone can be checked against the live version */
+    var APP_VER = 'v48';   /* shown on screen so the phone can be checked against the live version */
     var LS_T = 'repair.tickets.v1';
     var LS_S = 'repair.settings.v1';
     var FONT = '"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
