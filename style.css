@@ -389,3 +389,34 @@ details.more summary { font-size: 13.5px; color: var(--ink-2); font-weight: 600;
     -webkit-user-select: text;
     user-select: text;
 }
+
+/* lite label sheet: no blur, no fixed-height scroll container, no transitions */
+.sheet-lite {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: block;
+    padding: 0;
+    background: #fff;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: auto;
+}
+.sheet-lite-card {
+    background: #fff;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 0;
+    box-shadow: none;
+    max-height: none;
+    overflow: visible;
+}
+.label-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #fff;
+    border: 1px solid #e3e8e6;
+    border-radius: 8px;
+}
+.more-lite { margin-top: 10px; }
