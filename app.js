@@ -938,7 +938,9 @@
             }).catch(function () { });
         }
         var app = document.getElementById('app');
-        app.addEventListener('click', onClick);
+        /* the label sheet lives in #sheet-root, outside #app - delegate from the document
+           so the sheet's buttons (print / save / diagnostics / close) actually work */
+        document.addEventListener('click', onClick);
         app.addEventListener('input', onInput);
 
         window.addEventListener('beforeunload', function () { persistTickets(); });
