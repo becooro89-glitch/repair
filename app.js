@@ -163,28 +163,19 @@
         /* font scale from the settings card: 100% draws exactly the sizes below */
         var kf = clampFont(settings.fontScale) / 100;
         var sz = function (base) { return kf === 1 ? base : Math.max(6, Math.round(base * kf)); };
-        var fShop = sz(Math.max(9, Math.round(H * 0.080)));
-        var fName = sz(Math.max(12, Math.round(H * 0.185)));
-        var fPhone = sz(Math.max(10, Math.round(H * 0.130)));
-        var fFault = sz(Math.max(9, Math.round(H * 0.125)));
-        var fCost = sz(Math.max(11, Math.round(H * 0.150)));
-        var fDate = sz(Math.max(8, Math.round(H * 0.100)));
+        var fShop = sz(Math.max(9, Math.round(H * 0.082)));
+        var fName = sz(Math.max(13, Math.round(H * 0.205)));
+        var fPhone = sz(Math.max(10, Math.round(H * 0.145)));
+        var fFault = sz(Math.max(9, Math.round(H * 0.135)));
+        var fCost = sz(Math.max(11, Math.round(H * 0.168)));
+        var fDate = sz(Math.max(8, Math.round(H * 0.108)));
 
-        var yDate = Math.round(H * 0.125);
-        var yShop = Math.round(H * 0.300);
-        var yRule = Math.round(H * 0.352);
-        var yName = Math.round(H * 0.515);
-        var yPhone = Math.round(H * 0.645);
-        var yFault = Math.round(H * 0.775);
-        var yBottom = Math.round(H * 0.950);
-
-        /* date + time, top line */
-        var dp = dparts(t.ts || Date.now());
-        var dateText = dp.date + ' · ' + dp.time;
-        ctx.direction = 'ltr';
-        ctx.textAlign = 'left';
-        fitFont(ctx, dateText, inner, fDate, '400');
-        ctx.fillText(dateText, left, yDate);
+        var yShop = Math.round(H * 0.145);
+        var yRule = Math.round(H * 0.185);
+        var yName = Math.round(H * 0.41);
+        var yPhone = Math.round(H * 0.555);
+        var yFault = Math.round(H * 0.70);
+        var yBottom = Math.round(H * 0.925);
 
         /* shop name, right */
         var shop = String(settings.shop || '').trim() || 'صيانة المحمول';
@@ -227,7 +218,13 @@
         ctx.fillText(costText, right, yBottom);
         var costW = ctx.measureText(costText).width;
 
-        /* nothing else on the bottom row */
+        /* date (with year) + time, left of the bottom row */
+        var dp = dparts(t.ts || Date.now());
+        var dateText = dp.date + ' · ' + dp.time;
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'left';
+        fitFont(ctx, dateText, Math.max(40, inner - costW - 10), fDate, '400');
+        ctx.fillText(dateText, left, yBottom);
 
         return c;
     }
