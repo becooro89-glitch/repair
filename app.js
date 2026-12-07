@@ -370,35 +370,35 @@
     /* ---------- label sheet ---------- */
 
     function openLabel(t) {
-        var canvas = labelCanvas(t, state.settings);
-        var url = canvas.toDataURL('image/png');
         var size = SIZES[state.settings.size] || SIZES['50x30'];
         var root = $('#sheet-root');
+        try {
+            root.innerHTML = '' +
+                '<div class="sheet sheet-lite" data-act="sheet-bg">' +
+                '<div class="sheet-card sheet-lite-card" role="dialog">' +
+                '<div class="sheet-head"><h2>ليبل <bdi dir="ltr">' + tno(t.no) + '</bdi> — ' + esc(t.name) + '</h2>' +
+                '<button data-act="close-sheet">تم</button></div>' +
+                '<div class="label-wrap" id="label-wrap"></div>' +
+                '<p class="hint"><bdi dir="ltr">' + size.label.replace(' مم', '') + '</bdi> مم · <bdi dir="ltr">' + (size.w * 8) + ' × ' + (size.h * 8) + '</bdi> بكسل</p>' +
+                '<div class="status" id="pstatus" hidden></div>' +
+                '<pre class="plog" id="plog" dir="ltr" hidden></pre>' +
+                '<button class="btn teal" data-act="print" data-no="' + t.no + '">اطبع على الطابعة B3S-P</button>' +
+                '<div class="btn-row"><button class="btn" data-act="share" data-no="' + t.no + '">حفظ / مشاركة الصورة</button></div>' +
+                '<div class="btn-row"><button class="btn ghost small" data-act="diag">تشخيص الاتصال بالطابعة</button></div>' +
+                '<div class="btn-row"><button class="btn ghost small" data-act="copy-log">نسخ سطور التشخيص</button></div>' +
+                '<div class="more-lite"><p class="hint">طباعة من تطبيق NIMBOT بدل البلوتوث: احفظ الصورة، وبعدين من NIMBOT اختار «صورة» واطبعها بمقاس ' + size.label + '.</p></div>' +
+                '</div></div>';
 
-        root.innerHTML = '' +
-            '<div class="sheet" data-act="sheet-bg">' +
-            '<div class="sheet-card" role="dialog" aria-modal="true">' +
-            '<div class="sheet-head"><h2>ليبل <bdi dir="ltr">' + tno(t.no) + '</bdi> — ' + esc(t.name) + '</h2>' +
-            '<button data-act="close-sheet">تم</button></div>' +
-            '<div class="label-wrap"><img id="label-img" alt="ليبل العميل ' + tno(t.no) + '" src="' + url + '"></div>' +
-            '<p class="hint"><bdi dir="ltr">' + size.label.replace(' مم', '') + '</bdi> مم · <bdi dir="ltr">' + canvas.width + ' × ' + canvas.height + '</bdi> بكسل<br>اضغط مطولاً على الصورة لو عايز تحفظها</p>' +
-            '<div class="status" id="pstatus" hidden></div>' +
-            '<pre class="plog" id="plog" dir="ltr" hidden></pre>' +
-            '<button class="btn teal" data-act="print" data-no="' + t.no + '">اطبع على الطابعة B3S-P</button>' +
-            '<div class="btn-row"><button class="btn" data-act="share" data-no="' + t.no + '">حفظ / مشاركة الصورة</button></div>' +
-            '<div class="btn-row"><button class="btn ghost small" data-act="diag">تشخيص الاتصال بالطابعة</button></div>' +
-            '<div class="btn-row"><button class="btn ghost small" data-act="copy-log">نسخ سطور التشخيص</button></div>' +
-            '<details class="more"><summary>طباعة من تطبيق NIMBOT بدل البلوتوث</summary>' +
-            '<ol class="steps">' +
-            '<li>اضغط مطولاً على صورة الليبل فوق واختار «حفظ في الصور».</li>' +
-            '<li>افتح تطبيق NIMBOT ووصّل الطابعة B3S-P بالبلوتوث.</li>' +
-            '<li>اختار مقاس الرول ' + size.label + '، وبعدين «إضافة» ← «صورة» واختار الصورة من الصور.</li>' +
-            '<li>كبّر الصورة لحد ما تملا الليبل، وبعدين اطبع.</li>' +
-            '</ol></details>' +
-            '</div></div>';
-
-        var bg = root.querySelector('.sheet');
-        if (bg) bg.addEventListener('click', function (e) { if (e.target === bg) closeSheet(); });
+            /* draw once, straight into a canvas already in the DOM - no data URL, no <img> */
+            var wrap = root.querySelector('#label-wrap');
+            var canvas = labelCanvas(t, state.settings);
+            canvas.className = 'label-canvas';
+            wrap.appendChild(canvas);
+        } catch (e) {
+            root.innerHTML = '<div class="sheet sheet-lite"><div class="sheet-card sheet-lite-card">' +
+                '<div class="sheet-head"><h2>الليبل</h2><button data-act="close-sheet">تم</button></div>' +
+                '<p class="hint">حصل خطأ في رسم الليبل: ' + esc(String(e && e.message ? e.message : e)) + '</p></div></div>';
+        }
     }
 
     function closeSheet() {
