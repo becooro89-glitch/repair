@@ -323,17 +323,20 @@
         return c;
     }
 
+    /* the preview is the exact canvas that goes to the printer, rendered as an image so old
+       WebKit (Bluefy) can only scale it - it cannot clip or shift it */
     function drawOffPreview() {
         var box = $('#off-prev');
         if (!box) return;
         var demo = { no: Number(state.settings.next) || 1, name: 'عميل تجربة', phone: '01000000000', fault: 'شاشة مكسورة', cost: '150', ts: Date.now() };
         var src = labelCanvas(demo, state.settings);
-        box.width = src.width;
-        box.height = src.height;
-        var ctx = box.getContext('2d');
+        var c = document.createElement('canvas');
+        c.width = src.width; c.height = src.height;
+        var ctx = c.getContext('2d');
         ctx.fillStyle = '#c9d3da';        /* grey = paper the label no longer covers */
-        ctx.fillRect(0, 0, box.width, box.height);
+        ctx.fillRect(0, 0, c.width, c.height);
         ctx.drawImage(src, effX(state.settings), effY(state.settings));
+        try { box.src = c.toDataURL('image/png'); } catch (e) { box.alt = 'المعاينة مش متاحة على المتصفح ده'; }
     }
 
     function syncNudge() {
@@ -511,7 +514,7 @@
 
             '<div class="sect"><h3>ضبط موضع الطباعة</h3>' +
             '<p>الأرقام دي بتتحسب من نقطة الصفر المضبوطة للمحل — ٠ / ٠ / ١٠٠ معناها إن الطباعة زي ما هي مظبوطة دلوقتي. ٨ نقط = ١ مم. الرمادي = ورق فاضي بعد ما المحتوى اتحرك. «حجم الخط» ١٠٠٪ = مقاس الخط المضبوط.</p>' +
-            '<canvas id="off-prev" aria-label="معاينة الليبل"></canvas>' +
+            '<img id="off-prev" alt="معاينة الليبل" />' +
             '<div class="field"><label for="off-x">أفقي <span class="opt">(سالب = لليسار)</span> <b class="nval" id="off-x-v"><bdi dir="ltr">' + ox + '</bdi></b></label>' +
             '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offX" data-d="-1" aria-label="نقطة لليسار">\u2212</button>' +
             '<input id="off-x" type="range" min="' + (-OFF_MAX) + '" max="' + OFF_MAX + '" step="1" value="' + ox + '" data-ax="offX">' +
@@ -527,7 +530,7 @@
             '<input id="font-scale" type="range" min="' + FONT_MIN + '" max="' + FONT_MAX + '" step="1" value="' + fsc + '" data-ax="fontScale">' +
             '<button class="nbtn" data-act="nudge" data-ax="fontScale" data-d="2" aria-label="أكبر">+</button>' +
             '</div></div>' +
-            '<div class="btn-row"><button class="btn small" data-act="nudge" data-ax="reset">إرجاع الكل للوضع الأصلي</button></div>' +
+            '<div class="btn-row"><button class="btn small" data-act="nudge" data-ax="reset">تصفير المؤشرات (نقطة الصفر)</button></div>' +
             '<button class="btn primary" data-act="test-frame">اطبع إطار اختبار</button>' +
             '<div class="status" id="fstatus" hidden></div>' +
             '<pre class="plog" id="fplog" dir="ltr" hidden></pre>' +
