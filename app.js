@@ -163,12 +163,11 @@
         /* font scale from the settings card: 100% draws exactly the sizes below */
         var kf = clampFont(settings.fontScale) / 100;
         var sz = function (base) { return kf === 1 ? base : Math.max(6, Math.round(base * kf)); };
-        var fShop = sz(Math.max(9, Math.round(H * 0.082)));
-        var fName = sz(Math.max(13, Math.round(H * 0.205)));
-        var fPhone = sz(Math.max(10, Math.round(H * 0.145)));
-        var fFault = sz(Math.max(9, Math.round(H * 0.135)));
-        var fCost = sz(Math.max(11, Math.round(H * 0.168)));
-        var fDate = sz(Math.max(8, Math.round(H * 0.108)));
+        var fTop = sz(Math.max(9, Math.round(H * 0.095)));   /* ticket + date line */
+        var fName = sz(Math.max(13, Math.round(H * 0.210)));
+        var fPhone = sz(Math.max(10, Math.round(H * 0.148)));
+        var fFault = sz(Math.max(9, Math.round(H * 0.140)));
+        var fCost = sz(Math.max(11, Math.round(H * 0.172)));
 
         var yShop = Math.round(H * 0.145);
         var yRule = Math.round(H * 0.185);
@@ -177,16 +176,17 @@
         var yFault = Math.round(H * 0.70);
         var yBottom = Math.round(H * 0.925);
 
-        /* shop name, right */
-        var shop = String(settings.shop || '').trim() || 'صيانة المحمول';
+        /* date + time, top right (the shop name is not printed on the label) */
+        var dp = dparts(t.ts || Date.now());
+        var dateText = dp.date + ' · ' + dp.time;
+        ctx.direction = 'ltr';
         ctx.textAlign = 'right';
-        fitFont(ctx, shop, inner * 0.56, fShop, '700');
-        ctx.fillText(shop, right, yShop);
+        fitFont(ctx, dateText, inner * 0.70, fTop, '600');
+        ctx.fillText(dateText, right, yShop);
 
         /* ticket number, left, kept clear of both edges */
-        ctx.direction = 'ltr';
         ctx.textAlign = 'left';
-        ctx.font = '700 ' + fShop + 'px ' + FONT;
+        ctx.font = '700 ' + fTop + 'px ' + FONT;
         ctx.fillText(tno(t.no), left, yShop);
 
         /* rule */
@@ -218,13 +218,7 @@
         ctx.fillText(costText, right, yBottom);
         var costW = ctx.measureText(costText).width;
 
-        /* date (with year) + time, left of the bottom row */
-        var dp = dparts(t.ts || Date.now());
-        var dateText = dp.date + ' · ' + dp.time;
-        ctx.direction = 'ltr';
-        ctx.textAlign = 'left';
-        fitFont(ctx, dateText, Math.max(40, inner - costW - 10), fDate, '400');
-        ctx.fillText(dateText, left, yBottom);
+        /* bottom row: the price only */
 
         return c;
     }
@@ -460,7 +454,7 @@
         return '' +
             '<div class="sect">' +
             '<h3>بيانات المحل</h3>' +
-            '<div class="field"><label for="s-shop">اسم المحل (بيظهر على الليبل)</label>' +
+            '<div class="field"><label for="s-shop">اسم المحل <span class="opt">(في البرنامج — مش بيطبع على الليبل)</span></label>' +
             '<input id="s-shop" type="text" value="' + esc(state.settings.shop) + '"></div>' +
             '<div class="field"><label for="s-phone">تليفون المحل <span class="opt">(اختياري)</span></label>' +
             '<input id="s-phone" type="tel" dir="ltr" style="text-align:right" value="' + esc(state.settings.shopPhone) + '"></div>' +
