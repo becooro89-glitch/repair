@@ -347,11 +347,14 @@
             : '<span style="color:var(--ink-3)">البلوتوث المباشر مش متاح في المتصفح ده — استخدم Bluefy على الآيفون، أو احفظ صورة الليبل واطبعها من تطبيق NIMBOT</span>';
 
         return '' +
+            '<div class="sect">' +
+            '<h3>بيانات المحل</h3>' +
             '<div class="field"><label for="s-shop">اسم المحل (بيظهر على الليبل)</label>' +
             '<input id="s-shop" type="text" value="' + esc(state.settings.shop) + '"></div>' +
             '<div class="field"><label for="s-phone">تليفون المحل <span class="opt">(اختياري)</span></label>' +
             '<input id="s-phone" type="tel" dir="ltr" style="text-align:right" value="' + esc(state.settings.shopPhone) + '"></div>' +
-            '<button class="btn" data-act="save-settings">حفظ الإعدادات</button>' +
+            '<button class="btn primary" data-act="save-settings">حفظ الإعدادات</button>' +
+            '</div>' +
 
             '<div class="sect"><h3>مقاس الليبل</h3>' +
             '<div class="seg">' + sizeBtns + '</div>' +
