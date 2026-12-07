@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    var APP_VER = 'v44';   /* shown on screen so the phone can be checked against the live version */
+    var APP_VER = 'v45';   /* shown on screen so the phone can be checked against the live version */
     var LS_T = 'repair.tickets.v1';
     var LS_S = 'repair.settings.v1';
     var FONT = '"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
@@ -189,7 +189,7 @@
         var fCost = sz(Math.max(10, Math.round(H * 0.170)));
 
         var yShop = Math.round(H * 0.128);
-        var yRule = Math.round(H * 0.218);
+        var yRule = Math.round(H * 0.190);   /* room between the header, the rule and the name */
         var yName = Math.round(H * 0.390);
         var yPhone = Math.round(H * 0.535);
         var yFault = Math.round(H * 0.690);
