@@ -2,6 +2,7 @@
 (function () {
     'use strict';
 
+    var APP_VER = 'v43';   /* shown on screen so the phone can be checked against the live version */
     var LS_T = 'repair.tickets.v1';
     var LS_S = 'repair.settings.v1';
     var FONT = '"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif';
@@ -192,7 +193,7 @@
         var yName = Math.round(H * 0.390);
         var yPhone = Math.round(H * 0.535);
         var yFault = Math.round(H * 0.690);
-        var yBottom = Math.round(H * 0.925);
+        var yBottom = Math.round(H * 0.900);   /* keeps the price clear of the bottom paper edge */
 
         /* header row: ticket number on the left, date + time on the right.
            Both get the same size and weight, and the row only shrinks if the two would
@@ -344,6 +345,9 @@
         ctx.fillStyle = '#c9d3da';        /* grey = paper the label no longer covers */
         ctx.fillRect(0, 0, c.width, c.height);
         ctx.drawImage(src, effX(state.settings), effY(state.settings));
+        box.setAttribute('width', String(c.width));
+        box.setAttribute('height', String(c.height));
+        box.setAttribute('style', 'display:block;width:100%;max-width:100%;height:auto;margin:10px auto 4px;');
         try { box.src = c.toDataURL('image/png'); } catch (e) { box.alt = 'المعاينة مش متاحة على المتصفح ده'; }
     }
 
@@ -523,6 +527,7 @@
             '<div class="sect"><h3>ضبط موضع الطباعة</h3>' +
             '<p>الأرقام دي بتتحسب من نقطة الصفر المضبوطة للمحل — ٠ / ٠ / ١٠٠ معناها إن الطباعة زي ما هي مظبوطة دلوقتي. ٨ نقط = ١ مم. الرمادي = ورق فاضي بعد ما المحتوى اتحرك. «حجم الخط» ١٠٠٪ = مقاس الخط المضبوط.</p>' +
             '<img id="off-prev" alt="معاينة الليبل" />' +
+            '<p class="ver" id="app-ver">نسخة الصفحة <bdi dir="ltr">' + APP_VER + '</bdi></p>' +
             '<div class="field"><label for="off-x">أفقي <span class="opt">(سالب = لليسار)</span> <b class="nval" id="off-x-v"><bdi dir="ltr">' + ox + '</bdi></b></label>' +
             '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offX" data-d="-1" aria-label="نقطة لليسار">\u2212</button>' +
             '<input id="off-x" type="range" min="' + (-OFF_MAX) + '" max="' + OFF_MAX + '" step="1" value="' + ox + '" data-ax="offX">' +
@@ -610,11 +615,18 @@
                 '</div>' +
                 '</div></div>';
 
-            /* draw once, straight into a canvas already in the DOM - no data URL, no <img> */
+            /* render the exact print canvas into an <img>: old WebKit (Bluefy) can only scale an
+               image, so the preview cannot drift, overhang or clip like a live canvas can */
             var wrap = root.querySelector('#label-wrap');
             var canvas = labelForPrint(t, state.settings);
-            canvas.className = 'label-canvas';
-            wrap.appendChild(canvas);
+            var img = document.createElement('img');
+            img.className = 'label-img';
+            img.alt = 'ليبل ' + tno(t.no);
+            img.setAttribute('width', String(canvas.width));
+            img.setAttribute('height', String(canvas.height));
+            img.setAttribute('style', 'display:block;width:100%;max-width:100%;height:auto;margin:0 auto;');
+            img.src = canvas.toDataURL('image/png');
+            wrap.appendChild(img);
         } catch (e) {
             root.innerHTML = '<div class="sheet sheet-lite"><div class="sheet-card sheet-lite-card">' +
                 '<div class="sheet-head"><h2>الليبل</h2><button data-act="close-sheet">تم</button></div>' +
