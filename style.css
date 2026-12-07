@@ -420,3 +420,8 @@ details.more summary { font-size: 13.5px; color: var(--ink-2); font-weight: 600;
     border-radius: 8px;
 }
 .more-lite { margin-top: 10px; }
+.label-img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid #e3e8e6; border-radius: 8px; }
+.steps-title { font-size: 15px; margin: 16px 0 8px; font-weight: 700; }
+.steps { margin: 0; padding-inline-start: 20px; }
+.steps li { margin-bottom: 8px; line-height: 1.55; font-size: 14px; }
+.imgview { background: #fff; }
