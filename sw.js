@@ -1,6 +1,6 @@
 /* offline cache for the repair app */
-var CACHE = 'repair-v48';
-var ASSETS = ['./', './index.html', './app.js?v=48', './style.css?v=48', './niimbot.min.js', './icon-180.png?v=35', './icon-192.png?v=35', './icon-512.png?v=35', './manifest.json'];
+var CACHE = 'repair-v49';
+var ASSETS = ['./', './index.html', './app.js?v=49', './style.css?v=49', './niimbot.min.js', './icon-180.png?v=35', './icon-192.png?v=35', './icon-512.png?v=35', './manifest.json'];
 
 self.addEventListener('install', function (e) {
     e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
