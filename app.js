@@ -13,7 +13,7 @@
         '50x70': { w: 50, h: 70, label: '50 × 70 مم' }
     };
 
-    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'B1', next: 1 };
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1 };
 
     var state = {
         tickets: [],
@@ -307,6 +307,19 @@
             return '<button data-act="density" data-density="' + d + '" aria-pressed="' + (Number(state.settings.density) === d) + '">' + d + '</button>';
         }).join('');
 
+        var taskOpts = [['auto', 'تلقائي'], ['B1', 'B1'], ['B21_V1', 'B21_V1'], ['B21_L2B', 'B21_L2B']];
+        var taskBtns = taskOpts.map(function (o) {
+            return '<button data-act="task" data-task="' + o[0] + '" aria-pressed="' + ((state.settings.task || 'auto') === o[0]) + '">' + o[1] + '</button>';
+        }).join('');
+
+        var paperBtns = [['1', 'ملصقات بفاصل'], ['3', 'ورق متصل']].map(function (o) {
+            return '<button data-act="labeltype" data-lt="' + o[0] + '" aria-pressed="' + (String(state.settings.labelType || 1) === o[0]) + '">' + o[1] + '</button>';
+        }).join('');
+
+        var dirBtns = [['top', 'عادي'], ['left', 'مقلوب ٩٠°']].map(function (o) {
+            return '<button data-act="direction" data-dir="' + o[0] + '" aria-pressed="' + ((state.settings.direction || 'top') === o[0]) + '">' + o[1] + '</button>';
+        }).join('');
+
         var btLine = ('bluetooth' in navigator)
             ? '<span style="color:var(--teal)">المتصفح ده بيدعم البلوتوث المباشر</span>'
             : '<span style="color:var(--ink-3)">البلوتوث المباشر مش متاح في المتصفح ده — استخدم Bluefy على الآيفون، أو احفظ صورة الليبل واطبعها من تطبيق NIMBOT</span>';
@@ -325,6 +338,18 @@
             '<div class="sect"><h3>كثافة الطباعة</h3>' +
             '<div class="seg">' + densBtns + '</div>' +
             '<p>لو الطباعة باهتة زوّد الرقم، ولو بقت غامقة أو بتلزق في الرول قلّله.</p></div>' +
+
+            '<div class="sect"><h3>أمر الطباعة</h3>' +
+            '<div class="seg">' + taskBtns + '</div>' +
+            '<p>«تلقائي» بيختار الأمر من موديل الطابعة. لو الطابعة بتوصل ومفيش طباعة، جرّب B21_V1.</p></div>' +
+
+            '<div class="sect"><h3>نوع الورق</h3>' +
+            '<div class="seg">' + paperBtns + '</div>' +
+            '<p>«ملصقات بفاصل» لو الرول ليبلات، و«ورق متصل» لو الرول شريط متواصل.</p></div>' +
+
+            '<div class="sect"><h3>اتجاه الطباعة</h3>' +
+            '<div class="seg">' + dirBtns + '</div>' +
+            '<p>لو الليبل طلع مقلوب أو مقصوص، غيّر الاتجاه وجرّب تاني.</p></div>' +
 
             '<div class="sect"><h3>الطابعة</h3>' +
             '<p>' + btLine + '</p>' +
@@ -358,8 +383,11 @@
             '<div class="label-wrap"><img id="label-img" alt="ليبل العميل ' + tno(t.no) + '" src="' + url + '"></div>' +
             '<p class="hint"><bdi dir="ltr">' + size.label.replace(' مم', '') + '</bdi> مم · <bdi dir="ltr">' + canvas.width + ' × ' + canvas.height + '</bdi> بكسل<br>اضغط مطولاً على الصورة لو عايز تحفظها</p>' +
             '<div class="status" id="pstatus" hidden></div>' +
+            '<pre class="plog" id="plog" dir="ltr" hidden></pre>' +
             '<button class="btn teal" data-act="print" data-no="' + t.no + '">اطبع على الطابعة B3S-P</button>' +
             '<div class="btn-row"><button class="btn" data-act="share" data-no="' + t.no + '">حفظ / مشاركة الصورة</button></div>' +
+            '<div class="btn-row"><button class="btn ghost small" data-act="diag">تشخيص الاتصال بالطابعة</button></div>' +
+            '<div class="btn-row"><button class="btn ghost small" data-act="copy-log">نسخ سطور التشخيص</button></div>' +
             '<details class="more"><summary>طباعة من تطبيق NIMBOT بدل البلوتوث</summary>' +
             '<ol class="steps">' +
             '<li>اضغط مطولاً على صورة الليبل فوق واختار «حفظ في الصور».</li>' +
@@ -404,76 +432,184 @@
                 setStatus('جاري الطباعة… ' + pct + '%');
             });
 
-            client.connect().then(function () {
+            function libraryConnect() {
+                plog('picker: عبر المكتبة (فلتر أسماء Niimbot)');
+                return client.connect().then(function () { ble.client = client; resolve(client); });
+            }
+
+            /* own picker first: acceptAllDevices avoids the library's name filter,
+               which on iOS can leave the picker empty. Any failure falls back. */
+            var pick = null;
+            try {
+                if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
+                    plog('picker: فتح نافذة اختيار الطابعة…');
+                    pick = navigator.bluetooth.requestDevice({
+                        acceptAllDevices: true,
+                        optionalServices: ['e7810a71-73ae-499d-8c15-faa9aef0c3f2']
+                    });
+                }
+            } catch (e) {
+                plog('picker ERR: ' + errText(e));
+            }
+
+            if (!pick) { libraryConnect().catch(reject); return; }
+
+            pick.then(function (device) {
+                plog('picked: ' + (device.name || '(بلا اسم)') + ' id=' + String(device.id || '').slice(0, 12));
+                return client.connect({ authorizedDevice: device });
+            }).then(function () {
                 ble.client = client;
                 resolve(client);
-            }).catch(reject);
+            }).catch(function (e) {
+                plog('own-picker ERR: ' + errText(e));
+                if (/cancel|chooser|No device|NotFoundError|AbortError/i.test(errText(e))) { reject(e); return; }
+                libraryConnect().catch(reject);
+            });
+        });
+    }
+
+    function afterPaint(fn) {
+        if (typeof requestAnimationFrame !== 'function') { setTimeout(fn, 60); return; }
+        requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(fn, 40); }); });
+    }
+
+    function plog(line) {
+        var el = $('#plog');
+        if (!el) return;
+        el.hidden = false;
+        el.textContent += (el.textContent ? '\n' : '') + line;
+        el.scrollTop = el.scrollHeight;
+    }
+
+    function errText(e) {
+        if (!e) return 'unknown';
+        return (e.name ? e.name + ': ' : '') + (e.message ? e.message : String(e));
+    }
+
+    function describeInfo(client) {
+        var info = null;
+        try { info = client.getPrinterInfo ? client.getPrinterInfo() : null; } catch (e) { info = null; }
+        if (!info) return 'info: n/a';
+        var bits = [];
+        if (info.modelId != null) bits.push('model=' + info.modelId);
+        if (info.serial) bits.push('serial=' + info.serial);
+        if (info.protocolVersion != null) bits.push('proto=' + info.protocolVersion);
+        if (info.connectResult != null) bits.push('connect=' + info.connectResult);
+        if (info.batteryPercents != null) bits.push('batt=' + info.batteryPercents);
+        return 'info: ' + (bits.length ? bits.join(' ') : JSON.stringify(info));
+    }
+
+    function pickTask(client) {
+        var want = state.settings.task || 'auto';
+        if (want !== 'auto') return want;
+        try { if (client.getPrintTaskType) { var t = client.getPrintTaskType(); if (t) return t; } } catch (e) { }
+        try { if (client.protocol && client.protocol.getPrintTaskType) { var t2 = client.protocol.getPrintTaskType(); if (t2) return t2; } } catch (e) { }
+        return 'B1';
+    }
+
+    function diagnose() {
+        plog('--- تشخيص ---');
+        plog('ua: ' + navigator.userAgent);
+        plog('bluefy: ' + (/Bluefy/i.test(navigator.userAgent) ? 'yes' : 'no') + ' | bluetooth: ' + ('bluetooth' in navigator) + ' | lib: ' + (typeof niimbluelib));
+        if (!btReady()) { setStatus('المتصفح ده مش بيدعم البلوتوث المباشر. على الآيفون افتح الصفحة في Bluefy.', 'bad'); return; }
+        setStatus('بندوّر على الطابعة…');
+        connectPrinter().then(function (client) {
+            plog('connect: ok');
+            setStatus('متوصّل ✓ — بقرا بيانات الطابعة…', 'ok');
+            return (client.fetchPrinterInfo ? client.fetchPrinterInfo() : Promise.resolve()).then(function () {
+                plog(describeInfo(client));
+                plog('task: ' + pickTask(client) + ' | labelType ' + (state.settings.labelType || 1) + ' | density ' + state.settings.density + ' | dir ' + (state.settings.direction || 'top'));
+                setStatus('قراية البيانات خلصت — شوف السطور تحت.', 'ok');
+            });
+        }).catch(function (e) {
+            plog('connect ERR: ' + errText(e));
+            setStatus('مش قادر أوصل بالطابعة.', 'bad');
         });
     }
 
     function printTicket(t) {
         var btn = document.querySelector('[data-act="print"]');
         if (btn) btn.disabled = true;
+        plog('--- طباعة ' + tno(t.no) + ' ---');
 
         if (!btReady()) {
+            plog('bluetooth: ' + ('bluetooth' in navigator) + ' | lib: ' + (typeof niimbluelib));
             setStatus('المتصفح ده مش بيدعم البلوتوث المباشر. على الآيفون افتح الصفحة في تطبيق Bluefy، أو اطبع من تطبيق NIMBOT بالخطوات تحت.', 'bad');
             if (btn) btn.disabled = false;
             return;
         }
 
         setStatus('بندوّر على الطابعة…');
+        plog('bluetooth: yes');
+        setTimeout(function () {
+            if (!ble.connected) plog('watchdog: لسه مستني — لو نافذة الاختيار مش ظاهرة يبقى Bluefy واقف عند طلب البلوتوث');
+        }, 12000);
 
         connectPrinter().then(function (client) {
+            plog('connect: ok');
             setStatus('متوصّل بالطابعة، جاري تجهيز الليبل…');
-            var canvas = labelCanvas(t, state.settings);
-            var encoded = niimbluelib.ImageEncoder.encodeCanvas(canvas, niimbluelib.PageColorType.SingleColor, 'top');
-            var opts = {
-                totalPages: 1,
-                statusPollIntervalMs: 150,
-                statusTimeoutMs: 8000,
-                pageColor: niimbluelib.PageColorType.SingleColor,
-                density: Number(state.settings.density) || 3
-            };
-            var task;
+            var infoP;
             try {
-                task = client.protocol.newPrintTask(state.settings.task || 'B1', opts);
-            } catch (e) {
-                setStatus('مشكلة في إعداد الطباعة: ' + (e && e.message ? e.message : e), 'bad');
-                if (btn) btn.disabled = false;
-                return;
-            }
+                infoP = (client.fetchPrinterInfo ? client.fetchPrinterInfo() : Promise.resolve())
+                    .catch(function (e) { plog('info ERR: ' + errText(e)); });
+            } catch (e) { plog('info ERR: ' + errText(e)); infoP = Promise.resolve(); }
+            return infoP.then(function () {
+                plog(describeInfo(client));
+                var taskName = pickTask(client);
+                var canvas = labelCanvas(t, state.settings);
+                var dir = state.settings.direction || 'top';
+                var encoded = niimbluelib.ImageEncoder.encodeCanvas(canvas, niimbluelib.PageColorType.SingleColor, dir);
+                var opts = {
+                    totalPages: 1,
+                    statusPollIntervalMs: 150,
+                    statusTimeoutMs: 8000,
+                    pageTimeoutMs: 20000,
+                    pageColor: niimbluelib.PageColorType.SingleColor,
+                    density: Number(state.settings.density) || 3,
+                    labelType: Number(state.settings.labelType) || 1
+                };
+                plog('task: ' + taskName + ' | ' + canvas.width + 'x' + canvas.height + ' | labelType ' + opts.labelType + ' | density ' + opts.density + ' | dir ' + dir);
 
-            task.printInit()
-                .then(function () { return task.printPage(encoded, 1); })
-                .then(function () { return task.waitForPageFinished(); })
-                .then(function () { return task.waitForFinished(); })
-                .then(function () {
-                    setStatus('تمت الطباعة ✓', 'ok');
-                })
-                .catch(function (e) {
-                    setStatus(printError(e), 'bad');
-                })
-                .then(function () {
-                    return task.printEnd().catch(function () { });
-                })
-                .then(function () { if (btn) btn.disabled = false; });
+                var task;
+                try {
+                    task = client.protocol.newPrintTask(taskName, opts);
+                } catch (e) {
+                    plog('task ERR: ' + errText(e));
+                    setStatus('أمر الطباعة «' + taskName + '» مش متاح على الطابعة دي. غيّره من الإعدادات ← أمر الطباعة وجرّب تاني.', 'bad');
+                    if (btn) btn.disabled = false;
+                    return;
+                }
+
+                setStatus('بتبعت الليبل للطابعة…');
+                return task.printInit()
+                    .then(function () { plog('init: ok'); return task.printPage(encoded, 1); })
+                    .then(function () { plog('page: sent'); return task.waitForPageFinished(); })
+                    .then(function () { plog('page: done'); return task.waitForFinished(); })
+                    .then(function () {
+                        plog('print: done');
+                        setStatus('تمت الطباعة ✓', 'ok');
+                    })
+                    .catch(function (e) {
+                        plog('print ERR: ' + errText(e));
+                        setStatus(printError(e), 'bad');
+                    })
+                    .then(function () {
+                        return task.printEnd().catch(function (e) { plog('end ERR: ' + errText(e)); });
+                    })
+                    .then(function () { if (btn) btn.disabled = false; });
+            });
         }).catch(function (e) {
             if (btn) btn.disabled = false;
-            var m = String(e && e.message ? e.message : e);
-            if (/cancel|chooser|No device/i.test(m)) {
+            var m = errText(e);
+            plog('connect ERR: ' + m);
+            if (/cancel|chooser|No device|NotFoundError/i.test(m)) {
                 setStatus('مفيش طابعة اتاختارت. شغّل B3S-P وقرّبها من الموبايل وجرب تاني.', 'bad');
-            } else if (/NotFoundError|GATT|network/i.test(m)) {
+            } else if (/GATT|network/i.test(m)) {
                 setStatus('الطابعة مش بترد. اتأكد إنها شغالة ومش متوصلة بتطبيق NIMBOT، وجرب تاني.', 'bad');
             } else {
                 setStatus('حصل خطأ: ' + m, 'bad');
             }
         });
-    }
-
-    function printError(e) {
-        var m = String(e && e.message ? e.message : e);
-        if (/timeout/i.test(m)) return 'الطابعة مبعتتش رد. اتأكد إن الرول متحمّل صح وجرب تاني.';
-        return 'الطباعة وقفت: ' + m;
     }
 
     function shareLabel(t) {
@@ -617,7 +753,15 @@
 
         if (act === 'close-sheet' || act === 'sheet-bg') { closeSheet(); return; }
 
-        if (act === 'print') { var pt = findTicket(no); if (pt) printTicket(pt); return; }
+        if (act === 'print') {
+            var pt = findTicket(no);
+            if (pt) {
+                plog('tap ' + new Date().toLocaleTimeString() + ' | build 3');
+                setStatus('بنجهّز الطابعة…');
+                afterPaint(function () { printTicket(pt); });
+            }
+            return;
+        }
 
         if (act === 'share') { var st = findTicket(no); if (st) shareLabel(st); return; }
 
@@ -632,6 +776,26 @@
             state.settings.density = Number(el.getAttribute('data-density'));
             persistSettings();
             render();
+            return;
+        }
+
+        if (act === 'task') { state.settings.task = el.getAttribute('data-task'); persistSettings(); render(); return; }
+
+        if (act === 'labeltype') { state.settings.labelType = Number(el.getAttribute('data-lt')); persistSettings(); render(); return; }
+
+        if (act === 'direction') { state.settings.direction = el.getAttribute('data-dir'); persistSettings(); render(); return; }
+
+        if (act === 'diag') { diagnose(); return; }
+
+        if (act === 'copy-log') {
+            var lg = $('#plog');
+            var txt = lg ? lg.textContent : '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).then(function () { setStatus('اتنسخ ✓ — الصقه في واتساب.', 'ok'); })
+                    .catch(function () { setStatus('مش قادر أنسخ تلقائيًا — اضغط مطولاً على السطور واختار نسخ.', 'bad'); });
+            } else {
+                setStatus('اضغط مطولاً على السطور واختار نسخ.', 'bad');
+            }
             return;
         }
 
