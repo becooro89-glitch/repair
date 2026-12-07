@@ -163,38 +163,47 @@
         /* font scale from the settings card: 100% draws exactly the sizes below */
         var kf = clampFont(settings.fontScale) / 100;
         var sz = function (base) { return kf === 1 ? base : Math.max(6, Math.round(base * kf)); };
-        var fTop = sz(Math.max(9, Math.round(H * 0.095)));   /* ticket + date line */
-        var fName = sz(Math.max(13, Math.round(H * 0.175)));
-        var fPhone = sz(Math.max(10, Math.round(H * 0.120)));
-        var fCost = sz(Math.max(11, Math.round(H * 0.140)));
+        var fTop = sz(Math.max(9, Math.round(H * 0.095)));
 
         /* the fault is the loudest line on the sticker: bold, as big as it can be,
-           and it gets two lines before it gets any smaller */
+           and it gets a second line before it gets any smaller */
         var faultText = String(t.fault || '').trim();
-        var fFaultBig = sz(Math.max(12, Math.round(H * 0.215)));
-        var fFaultMin = sz(Math.max(10, Math.round(H * 0.130)));
-        var fFault = fFaultBig, faultLines = [];
+        var fBig = sz(Math.max(12, Math.round(H * 0.215)));
+        var fMin = sz(Math.max(9, Math.round(H * 0.135)));
+        var faultLines = [], fFault = fBig;
+
+        function wrapAll(px) {
+            var words = faultText.split(/\s+/).filter(Boolean), l1 = '', l2 = '';
+            ctx.font = '700 ' + px + 'px ' + FONT;
+            for (var i = 0; i < words.length; i++) {
+                var t1 = l1 ? l1 + ' ' + words[i] : words[i];
+                if (!l2 && ctx.measureText(t1).width <= inner) { l1 = t1; continue; }
+                var t2 = l2 ? l2 + ' ' + words[i] : words[i];
+                if (ctx.measureText(t2).width <= inner) { l2 = t2; } else { return null; }
+            }
+            return l2 ? [l1, l2] : (l1 ? [l1] : []);
+        }
+
         if (faultText) {
-            for (var fq = fFaultBig; fq >= fFaultMin; fq--) {
-                var wq = wrapTwo(ctx, faultText, inner, fq, '700');
-                ctx.font = '700 ' + fq + 'px ' + FONT;
-                var wide = false;
-                for (var wi = 0; wi < wq.length; wi++) {
-                    if (ctx.measureText(wq[wi]).width > inner + 0.5) { wide = true; break; }
-                }
-                if (!wide) { faultLines = wq; fFault = fq; break; }
-                if (fq === fFaultMin) { faultLines = wq.slice(0, 2); fFault = fq; }
+            for (var fq = fBig; fq >= fMin; fq--) {
+                var wq = wrapAll(fq);
+                if (wq) { faultLines = wq; fFault = fq; break; }
+                if (fq === fMin) { faultLines = [faultText]; fFault = fMin; }
             }
         }
         var twoLines = faultLines.length > 1;
 
+        var fName = sz(Math.max(12, Math.round(H * (twoLines ? 0.150 : 0.165))));
+        var fPhone = sz(Math.max(9, Math.round(H * (twoLines ? 0.105 : 0.115))));
+        var fCost = sz(Math.max(10, Math.round(H * (twoLines ? 0.110 : 0.125))));
+
         var yShop = Math.round(H * 0.135);
-        var yRule = Math.round(H * 0.175);
-        var yName = Math.round(H * 0.335);
-        var yPhone = Math.round(H * (twoLines ? 0.470 : 0.475));
-        var yFault = Math.round(H * (twoLines ? 0.620 : 0.685));
+        var yRule = Math.round(H * 0.185);
+        var yName = Math.round(H * (twoLines ? 0.320 : 0.345));
+        var yPhone = Math.round(H * (twoLines ? 0.450 : 0.485));
+        var yFault = Math.round(H * (twoLines ? 0.620 : 0.700));
         var yFault2 = Math.round(H * 0.780);
-        var yBottom = Math.round(H * (twoLines ? 0.940 : 0.925));
+        var yBottom = Math.round(H * (twoLines ? 0.940 : 0.930));
 
         /* date + time, top right (the shop name is not printed on the label) */
         var dp = dparts(t.ts || Date.now());
