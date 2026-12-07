@@ -1,5 +1,5 @@
 /* offline cache for the repair app */
-var CACHE = 'repair-v1';
+var CACHE = 'repair-v3';
 var ASSETS = ['./', './index.html', './app.js', './style.css', './niimbot.min.js', './icon-180.png', './manifest.json'];
 
 self.addEventListener('install', function (e) {
@@ -14,14 +14,13 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
     if (e.request.method !== 'GET') return;
-    e.respondWith(caches.match(e.request).then(function (hit) {
-        var net = fetch(e.request).then(function (res) {
-            if (res && res.status === 200 && res.type === 'basic') {
-                var copy = res.clone();
-                caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-            }
-            return res;
-        }).catch(function () { return hit || caches.match('./index.html'); });
-        return hit || net;
+    e.respondWith(fetch(e.request).then(function (res) {
+        if (res && res.status === 200 && res.type === 'basic') {
+            var copy = res.clone();
+            caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+        }
+        return res;
+    }).catch(function () {
+        return caches.match(e.request).then(function (hit) { return hit || caches.match('./index.html'); });
     }));
 });
