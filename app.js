@@ -177,7 +177,7 @@
         /* font scale from the settings card: 100% draws exactly the sizes below */
         var kf = effFont(settings) / 100;
         var sz = function (base) { return kf === 1 ? base : Math.max(6, Math.round(base * kf)); };
-        var fTop = sz(Math.max(9, Math.round(H * 0.095)));
+        var fTop = sz(Math.max(11, Math.round(H * 0.115)));   /* header row: ticket + date/time, one size */
 
         /* the fault reads like the rest of the label: same size as the phone line,
            regular weight, one line - it just sits in the middle of the flow */
@@ -187,25 +187,33 @@
         var fFault = fPhone;
         var fCost = sz(Math.max(10, Math.round(H * 0.170)));
 
-        var yShop = Math.round(H * 0.110);
-        var yRule = Math.round(H * 0.200);
+        var yShop = Math.round(H * 0.125);
+        var yRule = Math.round(H * 0.215);
         var yName = Math.round(H * 0.390);
         var yPhone = Math.round(H * 0.535);
         var yFault = Math.round(H * 0.690);
         var yBottom = Math.round(H * 0.925);
 
-        /* date + time, top right (the shop name is not printed on the label) */
+        /* header row: ticket number on the left, date + time on the right.
+           Both get the same size and weight, and the row only shrinks if the two would
+           otherwise touch - a real gap is always kept between them. */
         var dp = dparts(t.ts || Date.now());
-        var dateText = dp.date + ' · ' + dp.time;
+        var dateText = dp.date + '  \u00b7  ' + dp.time;   /* extra space around the dot so date and time breathe */
+        var tickText = tno(t.no);
+        var hGap = Math.round(inner * 0.10);
+        var hAvail = (right - left) - hGap;
+        var hSize = fTop;
+        var hFont = function (s) { ctx.font = '700 ' + s + 'px ' + FONT; };
+        hFont(hSize);
+        while (hSize > 8 && ctx.measureText(tickText).width + ctx.measureText(dateText).width > hAvail) {
+            hSize -= 1;
+            hFont(hSize);
+        }
         ctx.direction = 'ltr';
-        ctx.textAlign = 'right';
-        fitFont(ctx, dateText, inner * 0.70, fTop, '600');
-        ctx.fillText(dateText, right, yShop);
-
-        /* ticket number, left, kept clear of both edges */
         ctx.textAlign = 'left';
-        ctx.font = '700 ' + fTop + 'px ' + FONT;
-        ctx.fillText(tno(t.no), left, yShop);
+        ctx.fillText(tickText, left, yShop);
+        ctx.textAlign = 'right';
+        ctx.fillText(dateText, right, yShop);
 
         /* rule */
         ctx.fillRect(left, yRule, right - left, Math.max(1, Math.round(H * 0.009)));
