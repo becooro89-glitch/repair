@@ -16,7 +16,7 @@
         '50x70': { w: 50, h: 70, label: '50 × 70 مم' }
     };
 
-    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: 0, offY: 0, fontScale: 100 };
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: 0, offY: 10, fontScale: 80 };   /* the shop's calibrated values, used on any new device */
 
     var state = {
         tickets: [],
@@ -216,11 +216,12 @@
 
         /* cost, right of the bottom row */
         var costText = money(t.cost);
-        ctx.direction = 'rtl';
-        ctx.textAlign = 'right';
-        fitFont(ctx, costText, inner * 0.45, fCost, '700');
-        ctx.fillText(costText, right, yBottom);
-        var costW = ctx.measureText(costText).width;
+        if (costText !== '\u2014') {     /* no price: leave the row empty instead of printing a dash */
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'right';
+            fitFont(ctx, costText, inner * 0.45, fCost, '700');
+            ctx.fillText(costText, right, yBottom);
+        }
 
         /* bottom row: the price only */
 
@@ -302,7 +303,7 @@
     function drawOffPreview() {
         var box = $('#off-prev');
         if (!box) return;
-        var demo = { no: Number(state.settings.next) || 1, name: 'عميل تجربة', phone: '01000000000', fault: 'تجربة', cost: '0', ts: Date.now() };
+        var demo = { no: Number(state.settings.next) || 1, name: 'عميل تجربة', phone: '01000000000', fault: 'شاشة مكسورة', cost: '150', ts: Date.now() };
         var src = labelCanvas(demo, state.settings);
         box.width = src.width;
         box.height = src.height;
