@@ -401,3 +401,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .sect, .card, article.card, .field, .nudge, #off-prev { max-width: 100%; }
 .nudge input[type="range"] { flex: 1 1 0; width: 100%; min-width: 0; }
 #off-prev { margin-inline: auto; }
+
+/* version line under the print preview, so the phone can be checked against the live build */
+.ver { font-size: 12px; color: var(--ink-3, #6b7b83); margin: 2px 2px 10px; text-align: center; }
+.ver bdi { font-weight: 700; color: var(--ink-2, #44525a); }
+/* never let a preview card grow wider than the phone: no overflow, no sideways scroll */
+.sect { min-width: 0; box-sizing: border-box; }
+.sect img, .label-wrap img { max-width: 100%; height: auto; }
+.label-wrap { box-sizing: border-box; overflow: hidden; }
