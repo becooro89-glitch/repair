@@ -25,6 +25,7 @@
     };
 
     var ble = { client: null, connected: false, name: '', progress: null };
+    var sheetTicket = null;
 
     /* ---------- helpers ---------- */
 
@@ -36,6 +37,14 @@
         });
     }
     function pad3(n) { return String(n).padStart(3, '0'); }
+
+    function findTicket(no) {
+        var n = Number(no);
+        for (var i = 0; i < state.tickets.length; i++) {
+            if (Number(state.tickets[i].no) === n) return state.tickets[i];
+        }
+        return null;
+    }
     function tno(n) { return '#' + pad3(n); }
 
     function money(cost) {
@@ -370,6 +379,7 @@
     /* ---------- label sheet ---------- */
 
     function openLabel(t) {
+        sheetTicket = t;
         var size = SIZES[state.settings.size] || SIZES['50x30'];
         var root = $('#sheet-root');
         try {
@@ -791,7 +801,7 @@
         if (act === 'close-sheet' || act === 'sheet-bg') { closeSheet(); return; }
 
         if (act === 'print') {
-            var pt = findTicket(no);
+            var pt = sheetTicket || findTicket(no);
             if (pt) {
                 plog('tap ' + new Date().toLocaleTimeString() + ' | build 3');
                 setStatus('بنجهّز الطابعة…');
@@ -800,7 +810,7 @@
             return;
         }
 
-        if (act === 'share') { var st = findTicket(no); if (st) saveLabel(st); return; }
+        if (act === 'share') { var st = sheetTicket || findTicket(no); if (st) saveLabel(st); return; }
 
         if (act === 'size') {
             state.settings.size = el.getAttribute('data-size');
