@@ -307,8 +307,8 @@
         var xi = $('#off-x'), yi = $('#off-y'), xv = $('#off-x-v'), yv = $('#off-y-v');
         if (xi) xi.value = ox;
         if (yi) yi.value = oy;
-        if (xv) xv.textContent = ox;
-        if (yv) yv.textContent = oy;
+        if (xv) xv.innerHTML = '<bdi dir="ltr">' + ox + '</bdi>';
+        if (yv) yv.innerHTML = '<bdi dir="ltr">' + oy + '</bdi>';
         drawOffPreview();
     }
 
@@ -475,16 +475,16 @@
             '<div class="sect"><h3>ضبط موضع الطباعة</h3>' +
             '<p>لو الليبل بيطلع مزحلق على جنب أو طالع فوق/تحت عن مكانه، حرّك المحتوى من هنا. ٨ نقط = ١ مم. الرمادي في المعاينة = الجزء اللي هيطلع بره الورق.</p>' +
             '<canvas id="off-prev" aria-label="معاينة الليبل"></canvas>' +
-            '<div class="field"><label for="off-x">أفقي <span class="opt">(سالب = لليسار)</span></label>' +
+            '<div class="field"><label for="off-x">أفقي <span class="opt">(سالب = لليسار)</span> <b class="nval" id="off-x-v"><bdi dir="ltr">' + ox + '</bdi></b></label>' +
             '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offX" data-d="-1" aria-label="نقطة لليسار">\u2212</button>' +
             '<input id="off-x" type="range" min="' + (-OFF_MAX) + '" max="' + OFF_MAX + '" step="1" value="' + ox + '" data-ax="offX">' +
             '<button class="nbtn" data-act="nudge" data-ax="offX" data-d="1" aria-label="نقطة لليمين">+</button>' +
-            '<b class="nval" id="off-x-v">' + ox + '</b></div></div>' +
-            '<div class="field"><label for="off-y">عمودي <span class="opt">(سالب = لفوق)</span></label>' +
+            '</div></div>' +
+            '<div class="field"><label for="off-y">عمودي <span class="opt">(سالب = لفوق)</span> <b class="nval" id="off-y-v"><bdi dir="ltr">' + oy + '</bdi></b></label>' +
             '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offY" data-d="-1" aria-label="نقطة لفوق">\u2212</button>' +
             '<input id="off-y" type="range" min="' + (-OFF_MAX) + '" max="' + OFF_MAX + '" step="1" value="' + oy + '" data-ax="offY">' +
             '<button class="nbtn" data-act="nudge" data-ax="offY" data-d="1" aria-label="نقطة لتحت">+</button>' +
-            '<b class="nval" id="off-y-v">' + oy + '</b></div></div>' +
+            '</div></div>' +
             '<div class="btn-row"><button class="btn small" data-act="nudge" data-ax="reset">صفر الاتنين</button></div>' +
             '<button class="btn primary" data-act="test-frame">اطبع إطار اختبار</button>' +
             '<div class="status" id="fstatus" hidden></div>' +
@@ -788,6 +788,8 @@
             plog('connect ERR: ' + m);
             if (/cancel|chooser|No device|NotFoundError/i.test(m)) {
                 setStatus('مفيش طابعة اتاختارت. شغّل B3S-P وقرّبها من الموبايل وجرب تاني.', 'bad');
+            } else if (/SecurityError|user gesture|requestDevice/i.test(m)) {
+                setStatus('المتصفح محتاج ضغطة من إيدك عشان يفتح اختيار الطابعة — دوس على الزرار تاني بنفسك.', 'bad');
             } else if (/GATT|network/i.test(m)) {
                 setStatus('الطابعة مش بترد. اتأكد إنها شغالة ومش متوصلة بتطبيق NIMBOT، وجرب تاني.', 'bad');
             } else {
