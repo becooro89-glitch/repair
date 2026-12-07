@@ -16,7 +16,7 @@
         '50x70': { w: 50, h: 70, label: '50 × 70 مم' }
     };
 
-    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1 };
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: 0, offY: 0 };
 
     var state = {
         tickets: [],
@@ -29,6 +29,7 @@
 
     var ble = { client: null, connected: false, name: '', progress: null };
     var sheetTicket = null;
+    var say = null;   /* where status lines go: the label sheet by default, the offset card for the test frame */
 
     /* ---------- helpers ---------- */
 
@@ -225,6 +226,100 @@
         return c;
     }
 
+    /* ---------- print offset (registration nudge) ---------- */
+
+    var OFF_MAX = 40;   /* 40 dots = 5 mm each way; 8 dots = 1 mm at 203 dpi */
+
+    function clampOff(v) {
+        v = Math.round(Number(v) || 0);
+        if (v > OFF_MAX) v = OFF_MAX;
+        if (v < -OFF_MAX) v = -OFF_MAX;
+        return v;
+    }
+
+    /* the label is drawn exactly as before; the offset only moves the whole drawing on the paper */
+    function shifted(canvas, settings) {
+        var ox = clampOff(settings.offX), oy = clampOff(settings.offY);
+        if (!ox && !oy) return canvas;
+        var c = document.createElement('canvas');
+        c.width = canvas.width; c.height = canvas.height;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(canvas, ox, oy);
+        return c;
+    }
+
+    function labelForPrint(t, settings) {
+        return shifted(labelCanvas(t, settings), settings);
+    }
+
+    /* calibration frame: a 1 mm border inside the paper edge, a centre cross, and the numbers in use */
+    function frameCanvas(settings) {
+        var size = SIZES[settings.size] || SIZES['50x30'];
+        var W = Math.round(size.w * 8), H = Math.round(size.h * 8);
+        var c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        var ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#000';
+
+        var m = 8;                                     /* 1 mm in from the paper edge */
+        var lw = Math.max(2, Math.round(H * 0.022));
+        ctx.fillRect(m, m, W - m * 2, lw);
+        ctx.fillRect(m, H - m - lw, W - m * 2, lw);
+        ctx.fillRect(m, m, lw, H - m * 2);
+        ctx.fillRect(W - m - lw, m, lw, H - m * 2);
+
+        ctx.fillRect(Math.round(W / 2) - 1, m, 2, H - m * 2);
+        ctx.fillRect(m, Math.round(H / 2) - 1, W - m * 2, 2);
+
+        var txt = size.w + '\u00d7' + size.h + '  X ' + clampOff(settings.offX) + '  Y ' + clampOff(settings.offY);
+        var fs = Math.max(10, Math.round(H * 0.15));
+        ctx.font = '700 ' + fs + 'px ' + FONT;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.direction = 'ltr';
+        var tw = ctx.measureText(txt).width;
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(Math.round(W / 2 - tw / 2) - 6, Math.round(H * 0.5 - fs * 0.9), Math.round(tw) + 12, Math.round(fs * 1.8));
+        ctx.fillStyle = '#000';
+        ctx.fillText(txt, Math.round(W / 2), Math.round(H * 0.5));
+        return c;
+    }
+
+    function drawOffPreview() {
+        var box = $('#off-prev');
+        if (!box) return;
+        var demo = { no: Number(state.settings.next) || 1, name: 'عميل تجربة', phone: '01000000000', fault: 'تجربة', cost: '0', ts: Date.now() };
+        var src = labelForPrint(demo, state.settings);
+        box.width = src.width;
+        box.height = src.height;
+        var ctx = box.getContext('2d');
+        ctx.fillStyle = '#dfe6ea';        /* grey = paper that the label no longer covers */
+        ctx.fillRect(0, 0, box.width, box.height);
+        ctx.drawImage(src, 0, 0);
+    }
+
+    function syncNudge() {
+        var ox = clampOff(state.settings.offX), oy = clampOff(state.settings.offY);
+        var xi = $('#off-x'), yi = $('#off-y'), xv = $('#off-x-v'), yv = $('#off-y-v');
+        if (xi) xi.value = ox;
+        if (yi) yi.value = oy;
+        if (xv) xv.textContent = ox;
+        if (yv) yv.textContent = oy;
+        drawOffPreview();
+    }
+
+    function frameSay(text, kind) {
+        var el = $('#fstatus');
+        if (!el) return;
+        el.hidden = false;
+        el.className = 'status' + (kind ? ' ' + kind : '');
+        el.textContent = text;
+    }
+
 
     /* ---------- views ---------- */
 
@@ -321,6 +416,7 @@
     }
 
     function viewSettings() {
+        var ox = clampOff(state.settings.offX), oy = clampOff(state.settings.offY);
         var sizeBtns = Object.keys(SIZES).map(function (k) {
             return '<button data-act="size" data-size="' + k + '" aria-pressed="' + (state.settings.size === k) + '">' + SIZES[k].label + '</button>';
         }).join('');
@@ -375,6 +471,26 @@
             '<div class="sect"><h3>اتجاه الطباعة</h3>' +
             '<div class="seg">' + dirBtns + '</div>' +
             '<p>لو الليبل طلع مقلوب أو مقصوص، غيّر الاتجاه وجرّب تاني.</p></div>' +
+
+            '<div class="sect"><h3>ضبط موضع الطباعة</h3>' +
+            '<p>لو الليبل بيطلع مزحلق على جنب أو طالع فوق/تحت عن مكانه، حرّك المحتوى من هنا. ٨ نقط = ١ مم. الرمادي في المعاينة = الجزء اللي هيطلع بره الورق.</p>' +
+            '<canvas id="off-prev" aria-label="معاينة الليبل"></canvas>' +
+            '<div class="field"><label for="off-x">أفقي <span class="opt">(سالب = لليسار)</span></label>' +
+            '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offX" data-d="-1" aria-label="نقطة لليسار">\u2212</button>' +
+            '<input id="off-x" type="range" min="' + (-OFF_MAX) + '" max="' + OFF_MAX + '" step="1" value="' + ox + '" data-ax="offX">' +
+            '<button class="nbtn" data-act="nudge" data-ax="offX" data-d="1" aria-label="نقطة لليمين">+</button>' +
+            '<b class="nval" id="off-x-v">' + ox + '</b></div></div>' +
+            '<div class="field"><label for="off-y">عمودي <span class="opt">(سالب = لفوق)</span></label>' +
+            '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offY" data-d="-1" aria-label="نقطة لفوق">\u2212</button>' +
+            '<input id="off-y" type="range" min="' + (-OFF_MAX) + '" max="' + OFF_MAX + '" step="1" value="' + oy + '" data-ax="offY">' +
+            '<button class="nbtn" data-act="nudge" data-ax="offY" data-d="1" aria-label="نقطة لتحت">+</button>' +
+            '<b class="nval" id="off-y-v">' + oy + '</b></div></div>' +
+            '<div class="btn-row"><button class="btn small" data-act="nudge" data-ax="reset">صفر الاتنين</button></div>' +
+            '<button class="btn primary" data-act="test-frame">اطبع إطار اختبار</button>' +
+            '<div class="status" id="fstatus" hidden></div>' +
+            '<pre class="plog" id="fplog" dir="ltr" hidden></pre>' +
+            '<p class="hint">إطار الاختبار بيرسم مستطيل على بعد ١ مم من حدود الليبل، والأرقام اللي جواه هي الإزاحة المستخدمة. لو المسافة على اليمين مش زي الشمال، حرّك الأفقي؛ ولو فوق مش زي تحت، حرّك العمودي. الإزاحة بتتطبق على الطباعة وعلى الصورة المحفوظة، مش على التصميم نفسه.</p>' +
+            '</div>' +
 
             '<div class="sect"><h3>الطابعة</h3>' +
             '<p>' + btLine + '</p>' +
@@ -443,7 +559,7 @@
 
             /* draw once, straight into a canvas already in the DOM - no data URL, no <img> */
             var wrap = root.querySelector('#label-wrap');
-            var canvas = labelCanvas(t, state.settings);
+            var canvas = labelForPrint(t, state.settings);
             canvas.className = 'label-canvas';
             wrap.appendChild(canvas);
         } catch (e) {
@@ -458,6 +574,7 @@
     }
 
     function setStatus(text, kind) {
+        if (say) { say(text, kind); return; }
         var el = $('#pstatus');
         if (!el) return;
         el.hidden = false;
@@ -526,7 +643,7 @@
     }
 
     function plog(line) {
-        var el = $('#plog');
+        var el = $('#plog') || $('#fplog');
         if (!el) return;
         el.hidden = false;
         el.textContent += (el.textContent ? '\n' : '') + line;
@@ -580,13 +697,28 @@
     }
 
     function printTicket(t) {
-        var btn = document.querySelector('[data-act="print"]');
+        say = null;
+        sendToPrinter(function () { return labelForPrint(t, state.settings); },
+            document.querySelector('[data-act="print"]'), 'طباعة ' + tno(t.no));
+    }
+
+    function printFrame() {
+        var fst = $('#fstatus');
+        if (fst) { fst.hidden = true; fst.textContent = ''; }
+        var fl = $('#fplog');
+        if (fl) { fl.hidden = true; fl.textContent = ''; }
+        say = frameSay;
+        sendToPrinter(function () { return shifted(frameCanvas(state.settings), state.settings); },
+            document.querySelector('[data-act="test-frame"]'), 'إطار اختبار');
+    }
+
+    function sendToPrinter(makeCanvas, btn, tag) {
         if (btn) btn.disabled = true;
-        plog('--- طباعة ' + tno(t.no) + ' ---');
+        plog('--- ' + tag + ' ---');
 
         if (!btReady()) {
             plog('bluetooth: ' + ('bluetooth' in navigator) + ' | lib: ' + (typeof niimbluelib));
-            setStatus('المتصفح ده مش بيدعم البلوتوث المباشر. على الآيفون افتح الصفحة في تطبيق Bluefy، أو اطبع من تطبيق NIMBOT بالخطوات تحت.', 'bad');
+            setStatus('المتصفح ده مش بيدعم البلوتوث المباشر. على الآيفون افتح الصفحة في تطبيق Bluefy.', 'bad');
             if (btn) btn.disabled = false;
             return;
         }
@@ -608,7 +740,7 @@
             return infoP.then(function () {
                 plog(describeInfo(client));
                 var taskName = pickTask(client);
-                var canvas = labelCanvas(t, state.settings);
+                var canvas = makeCanvas();
                 var dir = state.settings.direction || 'top';
                 var encoded = niimbluelib.ImageEncoder.encodeCanvas(canvas, niimbluelib.PageColorType.SingleColor, dir);
                 var opts = {
@@ -664,6 +796,12 @@
         });
     }
 
+    function printError(e) {
+        var m = String(e && e.message ? e.message : e);
+        if (/timeout/i.test(m)) return 'الطابعة مبعتتش رد. اتأكد إن الرول متحمّل صح وجرب تاني.';
+        return 'الطباعة وقفت: ' + m;
+    }
+
     function canvasToFile(canvas, name) {
         try {
             var url = canvas.toDataURL('image/png');
@@ -676,7 +814,7 @@
 
     /* lazy: the PNG is only produced when he taps save */
     function saveLabel(t) {
-        var canvas = labelCanvas(t, state.settings);
+        var canvas = labelForPrint(t, state.settings);
         var name = 'label-' + pad3(t.no) + '.png';
         var file = canvasToFile(canvas, name);
 
@@ -694,7 +832,7 @@
 
     function openImage(t) {
         var size = SIZES[state.settings.size] || SIZES['50x30'];
-        var canvas = labelCanvas(t, state.settings);
+        var canvas = labelForPrint(t, state.settings);
         var name = 'label-' + pad3(t.no) + '.png';
         var url;
         try { url = canvas.toDataURL('image/png'); } catch (e) { setStatus('مش قادر أجهّز الصورة: ' + errText(e), 'bad'); return; }
@@ -842,6 +980,17 @@
 
         if (act === 'share') { var st = sheetTicket || findTicket(no); if (st) saveLabel(st); return; }
 
+        if (act === 'nudge') {
+            var ax = el.getAttribute('data-ax');
+            if (ax === 'reset') { state.settings.offX = 0; state.settings.offY = 0; }
+            else { state.settings[ax] = clampOff((Number(state.settings[ax]) || 0) + Number(el.getAttribute('data-d') || 0)); }
+            persistSettings();
+            syncNudge();
+            return;
+        }
+
+        if (act === 'test-frame') { printFrame(); return; }
+
         if (act === 'size') {
             state.settings.size = el.getAttribute('data-size');
             persistSettings();
@@ -919,6 +1068,13 @@
     }
 
     function onInput(e) {
+        var nax = e.target.getAttribute ? e.target.getAttribute('data-ax') : null;
+        if (nax) {
+            state.settings[nax] = clampOff(e.target.value);
+            persistSettings();
+            syncNudge();
+            return;
+        }
         if (e.target.id === 'search') {
             state.query = e.target.value;
             var list = state.tickets.slice().sort(function (a, b) { return b.ts - a.ts; });
@@ -963,6 +1119,7 @@
         if (form) form.addEventListener('submit', saveForm);
         var restore = $('#restore-file');
         if (restore) restore.addEventListener('change', onRestore);
+        if ($('#off-prev')) drawOffPreview();
     }
 
     function boot() {
@@ -986,7 +1143,7 @@
         window.addEventListener('beforeunload', function () { persistTickets(); });
     }
 
-    window.__repair = { labelCanvas: labelCanvas, state: state };
+    window.__repair = { labelCanvas: labelCanvas, labelForPrint: labelForPrint, frameCanvas: frameCanvas, shifted: shifted, state: state };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
