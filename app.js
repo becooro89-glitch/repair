@@ -16,7 +16,7 @@
         '50x70': { w: 50, h: 70, label: '50 × 70 مم' }
     };
 
-    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: 0, offY: 0 };
+    var DEFAULTS = { shop: 'صيانة المحمول', shopPhone: '', size: '50x30', density: 3, task: 'auto', labelType: 1, direction: 'top', next: 1, offX: 0, offY: 0, fontScale: 100 };
 
     var state = {
         tickets: [],
@@ -160,12 +160,15 @@
         var left = pad + inset;                          /* ticket + date start here, with a real margin */
 
         /* sizes follow the label height, so a 40x20 label uses its space instead of shrinking everything */
-        var fShop = Math.max(9, Math.round(H * 0.082));
-        var fName = Math.max(13, Math.round(H * 0.205));
-        var fPhone = Math.max(10, Math.round(H * 0.145));
-        var fFault = Math.max(9, Math.round(H * 0.135));
-        var fCost = Math.max(11, Math.round(H * 0.168));
-        var fDate = Math.max(8, Math.round(H * 0.108));
+        /* font scale from the settings card: 100% draws exactly the sizes below */
+        var kf = clampFont(settings.fontScale) / 100;
+        var sz = function (base) { return kf === 1 ? base : Math.max(6, Math.round(base * kf)); };
+        var fShop = sz(Math.max(9, Math.round(H * 0.082)));
+        var fName = sz(Math.max(13, Math.round(H * 0.205)));
+        var fPhone = sz(Math.max(10, Math.round(H * 0.145)));
+        var fFault = sz(Math.max(9, Math.round(H * 0.135)));
+        var fCost = sz(Math.max(11, Math.round(H * 0.168)));
+        var fDate = sz(Math.max(8, Math.round(H * 0.108)));
 
         var yShop = Math.round(H * 0.145);
         var yRule = Math.round(H * 0.185);
@@ -237,6 +240,15 @@
         return v;
     }
 
+    var FONT_MIN = 70, FONT_MAX = 130;
+
+    function clampFont(v) {
+        v = Math.round(Number(v) || 100);
+        if (v < FONT_MIN) v = FONT_MIN;
+        if (v > FONT_MAX) v = FONT_MAX;
+        return v;
+    }
+
     /* the label is drawn exactly as before; the offset only moves the whole drawing on the paper */
     function shifted(canvas, settings) {
         var ox = clampOff(settings.offX), oy = clampOff(settings.offY);
@@ -275,7 +287,7 @@
         ctx.fillRect(Math.round(W / 2) - 1, m, 2, H - m * 2);
         ctx.fillRect(m, Math.round(H / 2) - 1, W - m * 2, 2);
 
-        var txt = size.w + '\u00d7' + size.h + '  X ' + clampOff(settings.offX) + '  Y ' + clampOff(settings.offY);
+        var txt = size.w + '\u00d7' + size.h + '  X ' + clampOff(settings.offX) + '  Y ' + clampOff(settings.offY) + '  F ' + clampFont(settings.fontScale);
         var fs = Math.max(10, Math.round(H * 0.15));
         ctx.font = '700 ' + fs + 'px ' + FONT;
         ctx.textAlign = 'center';
@@ -303,12 +315,15 @@
     }
 
     function syncNudge() {
-        var ox = clampOff(state.settings.offX), oy = clampOff(state.settings.offY);
-        var xi = $('#off-x'), yi = $('#off-y'), xv = $('#off-x-v'), yv = $('#off-y-v');
+        var ox = clampOff(state.settings.offX), oy = clampOff(state.settings.offY), fs = clampFont(state.settings.fontScale);
+        var xi = $('#off-x'), yi = $('#off-y'), fi = $('#font-scale');
+        var xv = $('#off-x-v'), yv = $('#off-y-v'), fv = $('#font-scale-v');
         if (xi) xi.value = ox;
         if (yi) yi.value = oy;
+        if (fi) fi.value = fs;
         if (xv) xv.innerHTML = '<bdi dir="ltr">' + ox + '</bdi>';
         if (yv) yv.innerHTML = '<bdi dir="ltr">' + oy + '</bdi>';
+        if (fv) fv.innerHTML = '<bdi dir="ltr">' + fs + '</bdi>';
         drawOffPreview();
     }
 
@@ -416,7 +431,7 @@
     }
 
     function viewSettings() {
-        var ox = clampOff(state.settings.offX), oy = clampOff(state.settings.offY);
+        var ox = clampOff(state.settings.offX), oy = clampOff(state.settings.offY), fsc = clampFont(state.settings.fontScale);
         var sizeBtns = Object.keys(SIZES).map(function (k) {
             return '<button data-act="size" data-size="' + k + '" aria-pressed="' + (state.settings.size === k) + '">' + SIZES[k].label + '</button>';
         }).join('');
@@ -473,7 +488,7 @@
             '<p>لو الليبل طلع مقلوب أو مقصوص، غيّر الاتجاه وجرّب تاني.</p></div>' +
 
             '<div class="sect"><h3>ضبط موضع الطباعة</h3>' +
-            '<p>لو الليبل بيطلع مزحلق على جنب أو طالع فوق/تحت عن مكانه، حرّك المحتوى من هنا. ٨ نقط = ١ مم. الرمادي = ورق فاضي بعد ما المحتوى اتحرك.</p>' +
+            '<p>لو الليبل بيطلع مزحلق على جنب أو طالع فوق/تحت عن مكانه، حرّك المحتوى من هنا. ٨ نقط = ١ مم. الرمادي = ورق فاضي بعد ما المحتوى اتحرك. «حجم الخط» بيكبّر أو يصغّر كل نصوص الليبل (١٠٠٪ = المقاس الأصلي).</p>' +
             '<canvas id="off-prev" aria-label="معاينة الليبل"></canvas>' +
             '<div class="field"><label for="off-x">أفقي <span class="opt">(سالب = لليسار)</span> <b class="nval" id="off-x-v"><bdi dir="ltr">' + ox + '</bdi></b></label>' +
             '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="offX" data-d="-1" aria-label="نقطة لليسار">\u2212</button>' +
@@ -485,7 +500,12 @@
             '<input id="off-y" type="range" min="' + (-OFF_MAX) + '" max="' + OFF_MAX + '" step="1" value="' + oy + '" data-ax="offY">' +
             '<button class="nbtn" data-act="nudge" data-ax="offY" data-d="1" aria-label="نقطة لتحت">+</button>' +
             '</div></div>' +
-            '<div class="btn-row"><button class="btn small" data-act="nudge" data-ax="reset">صفر الاتنين</button></div>' +
+            '<div class="field"><label for="font-scale">حجم الخط <span class="opt">(٪)</span> <b class="nval" id="font-scale-v"><bdi dir="ltr">' + fsc + '</bdi></b></label>' +
+            '<div class="nudge"><button class="nbtn" data-act="nudge" data-ax="fontScale" data-d="-2" aria-label="أصغر">\u2212</button>' +
+            '<input id="font-scale" type="range" min="' + FONT_MIN + '" max="' + FONT_MAX + '" step="1" value="' + fsc + '" data-ax="fontScale">' +
+            '<button class="nbtn" data-act="nudge" data-ax="fontScale" data-d="2" aria-label="أكبر">+</button>' +
+            '</div></div>' +
+            '<div class="btn-row"><button class="btn small" data-act="nudge" data-ax="reset">إرجاع الكل للوضع الأصلي</button></div>' +
             '<button class="btn primary" data-act="test-frame">اطبع إطار اختبار</button>' +
             '<div class="status" id="fstatus" hidden></div>' +
             '<pre class="plog" id="fplog" dir="ltr" hidden></pre>' +
@@ -984,7 +1004,8 @@
 
         if (act === 'nudge') {
             var ax = el.getAttribute('data-ax');
-            if (ax === 'reset') { state.settings.offX = 0; state.settings.offY = 0; }
+            if (ax === 'reset') { state.settings.offX = 0; state.settings.offY = 0; state.settings.fontScale = 100; }
+            else if (ax === 'fontScale') { state.settings.fontScale = clampFont((Number(state.settings.fontScale) || 100) + Number(el.getAttribute('data-d') || 0)); }
             else { state.settings[ax] = clampOff((Number(state.settings[ax]) || 0) + Number(el.getAttribute('data-d') || 0)); }
             persistSettings();
             syncNudge();
@@ -1072,7 +1093,7 @@
     function onInput(e) {
         var nax = e.target.getAttribute ? e.target.getAttribute('data-ax') : null;
         if (nax) {
-            state.settings[nax] = clampOff(e.target.value);
+            state.settings[nax] = (nax === 'fontScale') ? clampFont(e.target.value) : clampOff(e.target.value);
             persistSettings();
             syncNudge();
             return;
